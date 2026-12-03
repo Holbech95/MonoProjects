@@ -1,44 +1,40 @@
-﻿# MonoProjects
+# MonoProjects
 
-MonoProjects is a personal monorepo that collects projects, prototypes, libraries, and ideas. It’s a place to experiment, share small apps, and maintain reusable packages.
-
-## Purpose
-- Keep runnable applications and reusable libraries together for easy discovery and reuse.
+MonoProjects is a personal monorepo for runnable apps, reusable packages, prototypes, and ideas. It uses pnpm workspaces and Vite+ for a shared JavaScript toolchain, with Vue 3 as the primary app framework.
 
 ## Repository layout
-- `apps/` — runnable applications; each app lives in its own subfolder with its own README and run instructions.
-- `packages/` — reusable libraries, components, or tools intended for sharing across apps.
 
-## Matt Pocock agent skill
+- `apps/` — runnable workspace applications. Each app owns its framework-specific Vite config.
+- `packages/` — reusable workspace packages, imported by package name and public entry point.
+- `vite.config.ts` — root Vite+ lint, type-aware checks, tests, and package-build defaults.
 
-This repository includes Matt Pocock’s [`setup-matt-pocock-skills`](.agents/skills/setup-matt-pocock-skills/SKILL.md) skill. It configures repo-specific guidance for issue tracking, triage labels (when the triage skill is installed), and domain documentation.
+## Getting started
 
-Run it once from this repository in a coding agent that supports Agent Skills:
+Use Node.js `^22.18.0 || ^24.11.0 || >=26.0.0` and pnpm. Then run:
 
-```text
-/setup-matt-pocock-skills
+```sh
+pnpm install
+pnpm dev
 ```
 
-Review and confirm the proposed setup before it writes files. The skill detects this repo’s GitHub remote and recommends GitHub Issues for tracking; it also checks for monorepo structure when suggesting a domain-doc layout. Setup files are written under `docs/agents/`, with a short pointer added to the existing `AGENTS.md` or `CLAUDE.md` (if present). Commit the generated configuration so it is shared with the repo. See the [upstream skills repository](https://github.com/mattpocock/skills) for the full collection and installation/update instructions.
+## Workspace commands
 
-The upstream skill directories are vendored under `.agents/skills/` (38 skills, including beta `in-progress` and frozen `misc` skills) at commit `f3fc5632f401156837ee3872f14fe33ccf1024ea`. Invoke a skill by its name using the syntax supported by your coding agent (for example, `grill-me`). The upstream collection is MIT-licensed; its license is at `.agents/skills/MATT-POCOCK-SKILLS-LICENSE`. To update, review upstream changes and sync from [mattpocock/skills](https://github.com/mattpocock/skills), preserving this repo's existing `setup-matt-pocock-skills` copy and checking for newly added skill-name collisions.
+- `pnpm dev` starts `apps/example-app`.
+- `pnpm build` builds packages in workspace dependency order.
+- `pnpm test` runs Vitest through Vite+ (`vp test`); test APIs are imported from `vite-plus/test`.
+- `pnpm lint` runs root Oxlint checks.
+- `pnpm check` runs Vite+ lint, formatting, and type-aware checks.
+
+Use `pnpm --filter <workspace-name> <command>` to target a package. The Vue starter includes Vue Router, Pinia, Tailwind CSS, and Reka UI, an accessible unstyled component primitive library. Storybook is intentionally deferred until the repo has reusable UI components to document.
 
 ## Adding a project
-1. Create a directory under `apps/` or `packages/`.
-2. Add a README with purpose and usage.
-3. Add tests or build scripts when applicable.
-4. Open a PR and describe the project in the PR description.
 
-## Examples
-- `apps/example-app/` — a minimal app demonstrating conventions.
-- `packages/example-lib/` — a small reusable library.
-
-## Contributing
-- Open an issue to discuss larger changes.
-- Follow repository conventions in PRs: README, tests, and a short description.
+1. Add its folder under `apps/` or `packages/` and a `package.json` with a unique workspace name.
+2. Add project-specific dependencies and scripts to that package manifest.
+3. Add a README explaining purpose, public entry points (for packages), and usage.
+4. Declare internal dependencies with the `workspace:` protocol.
+5. Run `pnpm install`, then the relevant root checks and builds.
 
 ## License
-Where applicable, packages include their own license files. If the repository gains a top-level license, it will be noted here.
 
-## Contact
-Maintained by the repo owner. Open issues or PRs for questions or contributions.
+Where applicable, packages include their own license files. If the repository gains a top-level license, it will be noted here.

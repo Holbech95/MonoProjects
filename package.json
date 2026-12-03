@@ -1,14 +1,15 @@
 {
+  "name": "monoprojects",
+  "private": true,
   "scripts": {
-    "nx": "nx",
-    "build": "nx build",
-    "test": "nx test",
-    "lint": "nx lint",
-    "affected:build": "nx affected:build",
-    "affected:test": "nx affected:test"
+    "dev": "vp -C apps/example-app dev",
+    "build": "vp run -r build",
+    "test": "vp run --filter @monoprojects/example-lib build && vp test run",
+    "lint": "vp lint",
+    "check": "vp check && vp run --filter @monoprojects/example-app typecheck"
   },
   "devDependencies": {
-    "@nrwl/workspace": "^19.8.4",
-    "nx": "19.8.4"
-  }
+    "vite-plus": "1.8.0"
+  },
+  "packageManager": "pnpm@12.15.0"
 }
