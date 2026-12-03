@@ -43,6 +43,14 @@ Two workspace packages exist and do nothing useful yet, except that `pnpm tid` s
    - Package scripts: `mock` (`TID_MODE=mock TID_DATA_DIR=./data-mock vp dev`), `mock:seed` (seed only when empty), `mock:reset` (delete + reseed). Root aliases `tid:mock`, `tid:mock:seed`, `tid:mock:reset`.
    - _Done when_ `mock:reset` twice produces byte-identical `db.json`, and the app started in real mode cannot be pointed at `data-mock/` without exiting.
 
+6. **`packages/ui`** — spec §5, component policy. Create it here so the grid and settings never grow app-local duplicates of a button.
+   - `package.json` (`@monoprojects/ui`, `type: module`, `exports` → `./src/index.ts`, deps `vue` + `reka-ui` as peers, `tailwindcss` as a dev dep), `tsconfig.json`, `src/index.ts` re-exporting everything.
+   - Ship the first primitives the later tickets need: `Button`, `IconButton`, `Field` (label + hint + error wrapper), `TextInput`, `NumberInput`, `TimeInput`, `Select`, `Checkbox`, `Badge`, `Card`, `Tabs`, `Dialog`, `Table` primitives (`Table`, `TableRow`, `TableCell`, `TableHeader`), `EmptyState`. Reka UI underneath where it earns it (Select, Tabs, Dialog, Checkbox); plain semantic HTML otherwise.
+   - Styling: Tailwind utility classes on the components, and each consuming app adds `@source "../../../packages/ui/src";` to its `style.css` after `@import "tailwindcss";` so the package's classes are generated.
+   - No Pinia, no `fetch`, no router, no `Database` types inside the package — props in, events out.
+   - `apps/example-app` adopts exactly one primitive (its `Button` in `HomeView`) to prove the wiring end to end.
+   - _Done when_ `pnpm --filter @monoprojects/ui build` succeeds, `example-app` renders its button from the package, and no component in `packages/ui` imports from an app.
+
 ## Acceptance
 
 - `pnpm install` then `pnpm tid` serves `http://127.0.0.1:4317`, the SPA loads, and `curl -s localhost:4317/api/db | jq .schemaVersion` prints `1` (the payload is `{ mode, database }`, so `jq .database.schemaVersion`).

@@ -34,6 +34,7 @@ Everything the grid later needs as seed data is editable and persisted: offices,
    - Vacation: accrual start month, accrual months, window months, statutory days/year, special days/year, carry max, per-month overrides.
    - Holidays: grouped by year, manual add/edit (`date`, `name`, `normMinutes`), delete; generated entries are read-only until M5.
    - _Done when_ every field in `Settings` has a control and a save path.
+   - Every control comes from `@monoprojects/ui`. If one is missing, add it to the package (props in, typed emits out) rather than growing a local copy in the settings view.
 
 ## Acceptance
 

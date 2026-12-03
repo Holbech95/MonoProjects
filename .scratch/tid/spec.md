@@ -10,16 +10,17 @@ Diagrams of the runtime flow: [`data-flow.md`](data-flow.md).
 
 ## 1. Shape of the thing
 
-| Piece       | Decision                                                                                                                                                                                       |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Location    | `apps/tid` in MonoProjects, plus `packages/tid-schema`                                                                                                                                         |
-| Framework   | Vue 3 + Vite (vite-plus) + Tailwind 4 + Reka UI + Pinia + Vue Router, mirroring `apps/example-app`                                                                                             |
-| Server      | One Node process. Serves the built SPA and `/api` on the same port. In dev, the API runs as Vite middleware so `pnpm dev` is one process.                                                      |
-| Storage     | `apps/tid/data/db.json`, atomic writes (temp + rename), rotating daily backups in `apps/tid/data/backups/` (30 kept)                                                                           |
-| Types       | `packages/tid-schema` exports zod schemas → TS types, plus derived view-model interfaces. Server validates on read and write; corrupt JSON fails loudly at boot, not halfway through the grid. |
-| UI language | English by default, with a DA/EN switch. All strings go through a `t()` composable from day one (two plain dictionaries, selected locale kept in `localStorage`). No i18n library.             |
-| Boot        | Deferred. v1 runs with `pnpm --filter @monoprojects/tid dev` on port 4317. systemd user unit at the end.                                                                                       |
-| Tests       | Deliberately minimal — no test suite in v1. All hour/balance arithmetic lives in pure functions so it _can_ be tested later.                                                                   |
+| Piece         | Decision                                                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Location      | `apps/tid` in MonoProjects, plus `packages/tid-schema` and `packages/ui`                                                                                                                       |
+| Framework     | Vue 3 + Vite (vite-plus) + Tailwind 4 + Reka UI + Pinia + Vue Router, mirroring `apps/example-app`                                                                                             |
+| UI components | `packages/ui` (`@monoprojects/ui`) — every reusable component is authored there and consumed by both apps, never copied into an app. See the component policy in §5.                           |
+| Server        | One Node process. Serves the built SPA and `/api` on the same port. In dev, the API runs as Vite middleware so `pnpm dev` is one process.                                                      |
+| Storage       | `apps/tid/data/db.json`, atomic writes (temp + rename), rotating daily backups in `apps/tid/data/backups/` (30 kept)                                                                           |
+| Types         | `packages/tid-schema` exports zod schemas → TS types, plus derived view-model interfaces. Server validates on read and write; corrupt JSON fails loudly at boot, not halfway through the grid. |
+| UI language   | English by default, with a DA/EN switch. All strings go through a `t()` composable from day one (two plain dictionaries, selected locale kept in `localStorage`). No i18n library.             |
+| Boot          | Deferred. v1 runs with `pnpm --filter @monoprojects/tid dev` on port 4317. systemd user unit at the end.                                                                                       |
+| Tests         | Deliberately minimal — no test suite in v1. All hour/balance arithmetic lives in pure functions so it _can_ be tested later.                                                                   |
 
 Git safety: `apps/tid/data/` is gitignored, and the server refuses to start if git tracks `db.json`.
 
@@ -264,6 +265,18 @@ Grid behaviour: start/end in two columns typed as `8:00` / `16:00`; Tab/Enter mo
 
 Days render in one of three states: **logged**, **planned** (future-dated entry, subtle marker), **empty** (blank = 0 h = the day's negative balance, per your rule).
 
+### Component policy
+
+Reusable UI lives in `packages/ui` (`@monoprojects/ui`); the app keeps only what knows about `tid`'s data.
+
+- **The split test.** A component that takes props and emits events — no `Database`, no `fetch`, no Pinia, no route — belongs in `packages/ui`. Anything that reads a store, computes a month, or handles a `VacationLot` stays in `apps/tid/src/components/`. Composition happens in the app; primitives come from the package.
+- **Authored in the package from the start.** `MonthGrid` is app code, but the `Table`, `TimeInput`, `Select` and `Badge` it is built from are package code. A component that starts app-local and turns out to be generic moves into the package in the same ticket that revealed it, not a later cleanup.
+- **No copies.** The same button imported from two different places is the failure this exists to prevent. A domain-free component belongs in the package even when only one app uses it yet.
+- **Exports.** `@monoprojects/ui` points at `./src/index.ts`, like `tid-schema`, so Vite and `vue-tsc` read source. Tailwind only generates the classes it can see, so every consuming app adds `@source "../../../packages/ui/src";` to its `style.css` after `@import "tailwindcss";`.
+- **Naming.** Package components keep plain names (`Button`, `Select`, `Table`, `Field`); app compositions keep domain names (`MonthGrid`, `VacationLots`, `SkatMonthTable`).
+- **Contract.** Props plus typed emits, slots only where layout genuinely varies. No global state, no side effects, no formatting of business rules inside a presentational component.
+- **example-app stays a consumer.** When the package gains a major primitive, `example-app` adopts it, so reuse is exercised rather than asserted.
+
 ---
 
 ## 6. API
@@ -278,14 +291,14 @@ All writes: validate with zod → apply → atomic write → append change recor
 
 Each milestone is a handoff-ready ticket under `.scratch/tid/issues/`. Build them in order; a ticket that disagrees with this spec is a bug in the ticket.
 
-| #   | Ticket                                                                   | Delivers                                                                         |
-| --- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| 1   | [`issues/01-scaffold.md`](issues/01-scaffold.md)                         | workspace packages, schema types, dev server, JSON store, boot guard             |
-| 2   | [`issues/02-settings.md`](issues/02-settings.md)                         | catalogues, effective-dated norms and break rule, vacation config, settings UI   |
-| 3   | [`issues/03-month-grid.md`](issues/03-month-grid.md)                     | the month grid, segments, break resolution, fill aids, undo, change log          |
-| 4   | [`issues/04-arithmetic-and-views.md`](issues/04-arithmetic-and-views.md) | balance arithmetic, vacation ledger and year close, home, year, vacation screens |
-| 5   | [`issues/05-travel-and-skat.md`](issues/05-travel-and-skat.md)           | travel flags, km, the SKAT page                                                  |
-| 6   | [`issues/06-danish-backup-boot.md`](issues/06-danish-backup-boot.md)     | Danish dictionary, holiday generator skill, Drive backup, systemd unit           |
+| #   | Ticket                                                                   | Delivers                                                                                    |
+| --- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| 1   | [`issues/01-scaffold.md`](issues/01-scaffold.md)                         | workspace + shared UI packages, schema types, dev server, JSON store, mock data, boot guard |
+| 2   | [`issues/02-settings.md`](issues/02-settings.md)                         | catalogues, effective-dated norms and break rule, vacation config, settings UI              |
+| 3   | [`issues/03-month-grid.md`](issues/03-month-grid.md)                     | the month grid, segments, break resolution, fill aids, undo, change log                     |
+| 4   | [`issues/04-arithmetic-and-views.md`](issues/04-arithmetic-and-views.md) | balance arithmetic, vacation ledger and year close, home, year, vacation screens            |
+| 5   | [`issues/05-travel-and-skat.md`](issues/05-travel-and-skat.md)           | travel flags, km, the SKAT page                                                             |
+| 6   | [`issues/06-danish-backup-boot.md`](issues/06-danish-backup-boot.md)     | Danish dictionary, holiday generator skill, Drive backup, systemd unit                      |
 
 Backup and boot are last on purpose: they need the data file to have stopped changing shape.
 
