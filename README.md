@@ -25,7 +25,7 @@ pnpm dev
 - `pnpm lint` runs root Oxlint checks.
 - `pnpm check` runs Vite+ lint, formatting, and type-aware checks.
 
-Use `pnpm --filter <workspace-name> <command>` to target a package. The Vue starter includes Vue Router, Pinia, Tailwind CSS, and Reka UI, an accessible unstyled component primitive library. Storybook is intentionally deferred until the repo has reusable UI components to document.
+Use `pnpm --filter <workspace-name> <command>` to target a package. The Vue starter includes Vue Router, Pinia, Tailwind CSS, and Reka UI, an accessible unstyled component primitive library. Reusable components live in `packages/ui` and are documented with Storybook, where the toolbar switches palette and light/dark.
 
 ## Adding a project
 

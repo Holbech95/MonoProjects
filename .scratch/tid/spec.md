@@ -10,17 +10,18 @@ Diagrams of the runtime flow: [`data-flow.md`](data-flow.md).
 
 ## 1. Shape of the thing
 
-| Piece         | Decision                                                                                                                                                                                       |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Location      | `apps/tid` in MonoProjects, plus `packages/tid-schema` and `packages/ui`                                                                                                                       |
-| Framework     | Vue 3 + Vite (vite-plus) + Tailwind 4 + Reka UI + Pinia + Vue Router, mirroring `apps/example-app`                                                                                             |
-| UI components | `packages/ui` (`@monoprojects/ui`) — every reusable component is authored there and consumed by both apps, never copied into an app. See the component policy in §5.                           |
-| Server        | One Node process. Serves the built SPA and `/api` on the same port. In dev, the API runs as Vite middleware so `pnpm dev` is one process.                                                      |
-| Storage       | `apps/tid/data/db.json`, atomic writes (temp + rename), rotating daily backups in `apps/tid/data/backups/` (30 kept)                                                                           |
-| Types         | `packages/tid-schema` exports zod schemas → TS types, plus derived view-model interfaces. Server validates on read and write; corrupt JSON fails loudly at boot, not halfway through the grid. |
-| UI language   | English by default, with a DA/EN switch. All strings go through a `t()` composable from day one (two plain dictionaries, selected locale kept in `localStorage`). No i18n library.             |
-| Boot          | Deferred. v1 runs with `pnpm --filter @monoprojects/tid dev` on port 4317. systemd user unit at the end.                                                                                       |
-| Tests         | Deliberately minimal — no test suite in v1. All hour/balance arithmetic lives in pure functions so it _can_ be tested later.                                                                   |
+| Piece          | Decision                                                                                                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Location       | `apps/tid` in MonoProjects, plus `packages/tid-schema` and `packages/ui`                                                                                                                       |
+| Framework      | Vue 3 + Vite (vite-plus) + Tailwind 4 + Reka UI + Pinia + Vue Router, mirroring `apps/example-app`                                                                                             |
+| UI components  | `packages/ui` (`@monoprojects/ui`) — every reusable component is authored there and consumed by both apps, never copied into an app. See the component policy in §5.                           |
+| Component docs | Storybook runs out of `packages/ui`. Every exported component ships a story with usage docs, and the toolbar switches palette and light/dark so both modes get reviewed rather than assumed.   |
+| Server         | One Node process. Serves the built SPA and `/api` on the same port. In dev, the API runs as Vite middleware so `pnpm dev` is one process.                                                      |
+| Storage        | `apps/tid/data/db.json`, atomic writes (temp + rename), rotating daily backups in `apps/tid/data/backups/` (30 kept)                                                                           |
+| Types          | `packages/tid-schema` exports zod schemas → TS types, plus derived view-model interfaces. Server validates on read and write; corrupt JSON fails loudly at boot, not halfway through the grid. |
+| UI language    | English by default, with a DA/EN switch. All strings go through a `t()` composable from day one (two plain dictionaries, selected locale kept in `localStorage`). No i18n library.             |
+| Boot           | Deferred. v1 runs with `pnpm --filter @monoprojects/tid dev` on port 4317. systemd user unit at the end.                                                                                       |
+| Tests          | Deliberately minimal — no test suite in v1. All hour/balance arithmetic lives in pure functions so it _can_ be tested later.                                                                   |
 
 Git safety: `apps/tid/data/` is gitignored, and the server refuses to start if git tracks `db.json`.
 
@@ -275,7 +276,18 @@ Reusable UI lives in `packages/ui` (`@monoprojects/ui`); the app keeps only what
 - **Exports.** `@monoprojects/ui` points at `./src/index.ts`, like `tid-schema`, so Vite and `vue-tsc` read source. Tailwind only generates the classes it can see, so every consuming app adds `@source "../../../packages/ui/src";` to its `style.css` after `@import "tailwindcss";`.
 - **Naming.** Package components keep plain names (`Button`, `Select`, `Table`, `Field`); app compositions keep domain names (`MonthGrid`, `VacationLots`, `SkatMonthTable`).
 - **Contract.** Props plus typed emits, slots only where layout genuinely varies. No global state, no side effects, no formatting of business rules inside a presentational component.
+- **Storybook is the package's front door.** `pnpm --filter @monoprojects/ui storybook` runs it, `build-storybook` must pass, and it compiles Tailwind itself through `viteFinal` — a component that looks right in the app but wrong in Storybook is a theming bug, not a Storybook bug.
+- **Every export has a story.** `Button.stories.ts` sits next to `Button.vue`: autodocs on, a `Usage` block saying when to reach for it and when not to, a control for every prop, and at least a default plus a variants story. `pnpm --filter @monoprojects/ui check:stories` fails the build when an export has no story file.
+- **A story is a theming test.** Every story must be correct in every palette × mode combination, because the preview root carries the same attributes the app does.
 - **example-app stays a consumer.** When the package gains a major primitive, `example-app` adopts it, so reuse is exercised rather than asserted.
+
+### Theming — light and dark are both first-class
+
+- **Tokens only.** `packages/ui/src/styles/tokens.css` defines CSS custom properties on `[data-palette][data-mode]`: `--ui-bg`, `--ui-surface`, `--ui-fg`, `--ui-muted`, `--ui-border`, `--ui-accent`, `--ui-accent-fg`, `--ui-danger`, `--ui-success`, `--ui-warning`, `--ui-radius`. Components use those tokens (or Tailwind classes built from them); a hardcoded hex value anywhere in the package is a bug.
+- **Two independent axes on `<html>`**: `data-mode` (`light \| dark \| system`) and `data-palette` (a named palette set, `default` to start). Light and dark both meet WCAG AA contrast against `--ui-surface` — the a11y panel in Storybook is there to catch the dark-mode failures.
+- **The app owns the switch.** Every app gets a light/dark/system toggle in its header, persisted in `localStorage`, defaulting to `prefers-color-scheme`. An inline snippet in `index.html` applies the stored value before first paint so the page never flashes the wrong theme.
+- **Storybook owns the review.** A preview decorator reads two toolbar globals and sets the same attributes on the preview root; every story is therefore one click from light to dark and from palette to palette.
+- **Mock mode stays visible.** The `MOCK DATA` badge has to read in both modes; it uses `--ui-warning`, never a fixed colour.
 
 ---
 
@@ -291,14 +303,14 @@ All writes: validate with zod → apply → atomic write → append change recor
 
 Each milestone is a handoff-ready ticket under `.scratch/tid/issues/`. Build them in order; a ticket that disagrees with this spec is a bug in the ticket.
 
-| #   | Ticket                                                                   | Delivers                                                                                    |
-| --- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| 1   | [`issues/01-scaffold.md`](issues/01-scaffold.md)                         | workspace + shared UI packages, schema types, dev server, JSON store, mock data, boot guard |
-| 2   | [`issues/02-settings.md`](issues/02-settings.md)                         | catalogues, effective-dated norms and break rule, vacation config, settings UI              |
-| 3   | [`issues/03-month-grid.md`](issues/03-month-grid.md)                     | the month grid, segments, break resolution, fill aids, undo, change log                     |
-| 4   | [`issues/04-arithmetic-and-views.md`](issues/04-arithmetic-and-views.md) | balance arithmetic, vacation ledger and year close, home, year, vacation screens            |
-| 5   | [`issues/05-travel-and-skat.md`](issues/05-travel-and-skat.md)           | travel flags, km, the SKAT page                                                             |
-| 6   | [`issues/06-danish-backup-boot.md`](issues/06-danish-backup-boot.md)     | Danish dictionary, holiday generator skill, Drive backup, systemd unit                      |
+| #   | Ticket                                                                   | Delivers                                                                                                                                      |
+| --- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | [`issues/01-scaffold.md`](issues/01-scaffold.md)                         | workspace + shared UI packages, schema types, dev server, JSON store, mock data, Storybook with themed stories, light/dark toggle, boot guard |
+| 2   | [`issues/02-settings.md`](issues/02-settings.md)                         | catalogues, effective-dated norms and break rule, vacation config, settings UI                                                                |
+| 3   | [`issues/03-month-grid.md`](issues/03-month-grid.md)                     | the month grid, segments, break resolution, fill aids, undo, change log                                                                       |
+| 4   | [`issues/04-arithmetic-and-views.md`](issues/04-arithmetic-and-views.md) | balance arithmetic, vacation ledger and year close, home, year, vacation screens                                                              |
+| 5   | [`issues/05-travel-and-skat.md`](issues/05-travel-and-skat.md)           | travel flags, km, the SKAT page                                                                                                               |
+| 6   | [`issues/06-danish-backup-boot.md`](issues/06-danish-backup-boot.md)     | Danish dictionary, holiday generator skill, Drive backup, systemd unit                                                                        |
 
 Backup and boot are last on purpose: they need the data file to have stopped changing shape.
 

@@ -33,7 +33,7 @@ The numbers. Every figure on the home page, the year view and the vacation page 
    - `/vacation` — lots with earned/used/scheduled/remaining and expiry, at-risk list, full spend history, entry point to close.
    - **Year close** (from Home and Vacation) — preview expiring days, propose `min(statutory leftover, carryOverMaxDays)`, require confirm; writes a `carried` lot into the new window, a `YearClose` record with `forfeitedDays` and `flexCarriedMinutes`, and carries flex.
    - `/flex` corrections — a dated `FlexAdjustment` form (amount, reason) and the list, with the running balance recomputed.
-   - Build these from `Card`, `Badge`, `Tabs`, `Dialog` and `Button` in `@monoprojects/ui`. The domain views (`FlexSummary`, `VacationLots`, `YearCloseDialog`) stay app-local; the primitives they sit in do not.
+   - Build these from `Card`, `Badge`, `Tabs`, `Dialog` and `Button` in `@monoprojects/ui`. The domain views (`FlexSummary`, `VacationLots`, `YearCloseDialog`) stay app-local; the primitives they sit in do not. Any new primitive ships a story, and every screen has to read correctly in light and dark — no fixed colours, tokens only.
 
 4. **Sanity script** — `apps/tid/scripts/sanity.ts` run via a new `pnpm --filter @monoprojects/tid sanity` script: prints, for one vacation year, the lots (granted/used/remaining/expiry) and each month's worked/norm/balance, reading `TID_DATA_DIR` so it can run against the mock fixture. It is a hand-check tool, not a test suite.
 

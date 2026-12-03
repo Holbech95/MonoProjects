@@ -23,7 +23,7 @@ Trips to flagged offices are recorded with km when you drove, and `/skat` answer
    - `kmTotals(year)` — km by office and by month.
    - _Done when_ the rules are exported and covered by the sanity script.
 
-3. **`/skat`** — year picker, one row per month: month name, a single count column (days at the head office not driven), and a year total underneath. A secondary table lists km driven per office per month, for your own record. No colleague names, no DKK, no export buttons. Built from the package `Table`, `Select` and `Card`.
+3. **`/skat`** — year picker, one row per month: month name, a single count column (days at the head office not driven), and a year total underneath. A secondary table lists km driven per office per month, for your own record. No colleague names, no DKK, no export buttons. Built from the package `Table`, `Select` and `Card`; any new primitive ships a story and works in both modes.
    - _Done when_ the page's monthly counts equal the underlying trip data for a filled year.
 
 4. **Home page hook** — the head-office trip figure on `/` comes from the same derivation.

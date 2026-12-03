@@ -34,7 +34,7 @@ A month renders as a spreadsheet you can fill in a sitting: one row per day, ISO
 5. **Undo & history** — an in-memory undo/redo stack per session (50 steps, Ctrl+Z / Ctrl+Shift+Z) over grid edits, plus a per-day history drawer rendering the `changeLog` records for that date, each restorable.
    - _Done when_ ten edits can be undone and redone, and the drawer lists them with timestamps.
 
-6. **Components** — the grid is assembled from `@monoprojects/ui`: `Table` primitives for rows and subtotals, `TimeInput` for start/end, `Select` for project/task/office, `Badge` for the planned marker, `Button`/`IconButton` for `＋` and split controls. `MonthGrid` and `DayRow` stay app-local because they read the month model; anything in them that turns out to be domain-free moves into the package as part of this ticket.
+6. **Components** — the grid is assembled from `@monoprojects/ui`: `Table` primitives for rows and subtotals, `TimeInput` for start/end, `Select` for project/task/office, `Badge` for the planned marker, `Button`/`IconButton` for `＋` and split controls. `MonthGrid` and `DayRow` stay app-local because they read the month model; anything in them that turns out to be domain-free moves into the package as part of this ticket, with a story and both modes verified.
 
 ## Acceptance
 

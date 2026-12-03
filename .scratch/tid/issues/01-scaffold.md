@@ -51,6 +51,15 @@ Two workspace packages exist and do nothing useful yet, except that `pnpm tid` s
    - `apps/example-app` adopts exactly one primitive (its `Button` in `HomeView`) to prove the wiring end to end.
    - _Done when_ `pnpm --filter @monoprojects/ui build` succeeds, `example-app` renders its button from the package, and no component in `packages/ui` imports from an app.
 
+7. **Storybook and theming** — spec §5, _Theming_. Both are must-haves, not polish.
+   - `packages/ui/.storybook/main.ts`: `@storybook/vue3-vite` framework, `stories: ["../src/**/*.stories.@(ts|mdx)"]`, addons `docs`, `a11y`, `controls`, `actions`; `viteFinal` adds `@tailwindcss/vite`.
+   - `.storybook/preview.ts`: imports `src/styles/preview.css` (`@import "tailwindcss"; @source "../src";` + `tokens.css`), enables autodocs, and declares two toolbar globals — `mode` (`light | dark | system`) and `palette` (`default`, plus one second palette to prove the axis is real). A decorator writes `data-mode` + `data-palette` onto the preview root and sets the preview background from `--ui-bg`.
+   - `src/styles/tokens.css`: the token set from spec §5 for every palette × mode pair, with the dark values chosen for contrast rather than inversion.
+   - One story per exported primitive (14-ish), each with autodocs, a `Usage` note (when to use it, when not to), a control per prop, and default + variants stories. The `Usage` text doubles as the package's documentation.
+   - `scripts/check-stories.ts` + `check:stories` script: walk the exports in `src/index.ts`, assert each has a sibling `.stories.ts`, exit non-zero naming the missing ones. Wire it into the package's `check` — the rule only holds if it fails the build.
+   - `apps/example-app`: `data-mode` on `<html>` applied before paint by an inline script, plus a light/dark/system toggle in its header using the package `Button`, persisted in `localStorage`.
+   - _Done when_ `storybook` opens with every story, the toolbar flips every story between light and dark without a reload, `build-storybook` succeeds, and deleting one story file makes `check:stories` fail with its name.
+
 ## Acceptance
 
 - `pnpm install` then `pnpm tid` serves `http://127.0.0.1:4317`, the SPA loads, and `curl -s localhost:4317/api/db | jq .schemaVersion` prints `1` (the payload is `{ mode, database }`, so `jq .database.schemaVersion`).
@@ -58,6 +67,9 @@ Two workspace packages exist and do nothing useful yet, except that `pnpm tid` s
 - Stop the server, restart, and a hand-edited `db.json` value survives — i.e. the file is read, not overwritten on boot.
 - `pnpm tid:mock:reset` then `pnpm tid:mock` shows the badge; `sha256sum apps/tid/data/db.json` is identical before and after.
 - `pnpm tid:mock:reset` run twice yields the same sha256 for `data-mock/db.json`.
+- `pnpm --filter @monoprojects/ui storybook` opens with a story for every export; the toolbar flips each story between light and dark without a reload; `build-storybook` succeeds.
+- `pnpm --filter @monoprojects/ui check:stories` passes, and renaming one `*.stories.ts` makes it fail naming that component.
+- The `example-app` header toggle switches light/dark/system, survives a reload, and the page paints in the stored mode with no flash.
 - `pnpm check` passes with the new packages included.
 
 ## Out of scope
