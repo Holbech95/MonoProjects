@@ -210,8 +210,20 @@ describe("dayNormMinutes", () => {
 });
 
 describe("absenceCreditMinutes", () => {
-  it("credits the norm times the fraction", () => {
-    expect(absenceCreditMinutes(absenceEntry({ fraction: 0.5 }), 450)).toBe(225);
+  it("credits what the absence recorded, not today's norm", () => {
+    const halfDay = absenceEntry({ fraction: 0.5, costMinutes: 225 });
+
+    expect(absenceCreditMinutes(halfDay, 450)).toBe(225);
+  });
+
+  it("keeps the stored cost when the norm has changed since", () => {
+    const loggedUnderAnOlderNorm = absenceEntry({ fraction: 1, costMinutes: 420 });
+
+    expect(absenceCreditMinutes(loggedUnderAnOlderNorm, 450)).toBe(420);
+  });
+
+  it("falls back to norm × fraction for a row with no cost snapshot", () => {
+    expect(absenceCreditMinutes(absenceEntry({ fraction: 0.5, costMinutes: 0 }), 450)).toBe(225);
   });
 
   it("credits nothing for a flex day", () => {

@@ -104,10 +104,15 @@ export function dayNormMinutes(settings: Settings, date: ISODate, holidays: Holi
   return ruleAt(settings.norms, date).weekdayMinutes[weekday - 1] ?? 0;
 }
 
-/** What an absence credits back: the day's norm × fraction. Flex-off is 0. */
+/**
+ * What an absence credits back. Flex-off credits 0 (rule 4) and a work day is
+ * not an absence. The stored `costMinutes` is the snapshot taken when the day
+ * was recorded, so a day logged under last year's norm keeps its own number;
+ * the norm is only the fallback for a row with no snapshot (a 0-cost day).
+ */
 export function absenceCreditMinutes(entry: EntryInput, normMinutes: Minutes): Minutes {
   if (entry.kind === "work" || entry.kind === "flex_off") return 0;
-  return Math.round(normMinutes * entry.fraction);
+  return entry.costMinutes > 0 ? entry.costMinutes : Math.round(normMinutes * entry.fraction);
 }
 
 export interface DayTotals {

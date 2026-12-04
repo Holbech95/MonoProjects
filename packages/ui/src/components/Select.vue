@@ -48,19 +48,38 @@ const selectedLabel = computed(
   () => props.options.find((option) => option.value === model.value)?.label ?? props.placeholder,
 );
 
-function create() {
-  open.value = false;
-  emit("create");
+/**
+ * Reka reserves `""` for "cleared", so the create row cannot be a plain button
+ * inside the listbox (the roving focus would never reach it). It is a real
+ * `SelectItem` with an internal value that is intercepted before it can reach
+ * the model.
+ */
+const CREATE = "__ui_select_create__";
+
+function pick(value: string | null) {
+  if (value === CREATE) {
+    open.value = false;
+    emit("create");
+    return;
+  }
+
+  model.value = value;
 }
 </script>
 
 <template>
-  <SelectRoot v-model="model" v-model:open="open" :disabled="disabled" :name="name">
+  <SelectRoot
+    :model-value="model"
+    v-model:open="open"
+    :disabled="disabled"
+    :name="name"
+    @update:model-value="pick"
+  >
     <SelectTrigger
       :id="id"
       :aria-label="ariaLabel"
-      class="flex w-full items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 text-left text-sm text-[var(--ui-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60"
-      :class="dense ? 'h-8 px-1.5' : 'h-10'"
+      class="flex w-full items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-[var(--ui-border)] bg-[var(--ui-surface)] text-left text-sm text-[var(--ui-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+      :class="dense ? 'h-8 px-1.5' : 'h-10 px-3'"
     >
       <span class="truncate" :class="model === null ? 'text-[var(--ui-muted)]' : ''">
         {{ selectedLabel }}
@@ -91,14 +110,13 @@ function create() {
               </svg>
             </SelectItemIndicator>
           </SelectItem>
-          <button
+          <SelectItem
             v-if="createLabel"
-            type="button"
-            class="mt-1 flex w-full items-center gap-1 border-t border-[var(--ui-border)] px-2 pt-2 pb-1 text-left text-sm font-medium text-[var(--ui-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)]"
-            @click="create"
+            :value="CREATE"
+            class="mt-1 flex cursor-pointer items-center gap-1 rounded-[calc(var(--ui-radius)*0.75)] border-t border-[var(--ui-border)] px-2 pt-2 pb-1 text-left text-sm font-medium text-[var(--ui-accent)] outline-none hover:underline data-[highlighted]:bg-[var(--ui-bg)]"
           >
             <span aria-hidden="true">＋</span>{{ createLabel }}
-          </button>
+          </SelectItem>
         </SelectViewport>
       </SelectContent>
     </SelectPortal>

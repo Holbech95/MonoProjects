@@ -158,7 +158,15 @@ function fillWeekdays(): void {
 // ── undo / redo ────────────────────────────────────────────
 function onKeydown(event: KeyboardEvent): void {
   if (!(event.ctrlKey || event.metaKey)) return;
-  if (event.target instanceof HTMLElement && event.target.closest("[role=dialog]")) return;
+
+  const target = event.target instanceof HTMLElement ? event.target : null;
+
+  if (target?.closest("[role=dialog]")) return;
+
+  // A text field outside the sheet keeps its own undo; inside a cell the sheet
+  // owns Ctrl+Z, which is what the README promises.
+  const editable = target?.closest("input, textarea, [contenteditable]");
+  if (editable && !editable.closest("[data-grid]")) return;
 
   const key = event.key.toLowerCase();
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  absenceCreditMinutes,
   type AbsenceKind,
   type BreakRule,
   type EntryInput,
@@ -321,10 +322,12 @@ async function createProject(): Promise<void> {
           @update:model-value="setting('reason', $event)"
         />
       </TableCell>
-      <TableCell dense numeric :title="`Norm ${formatMinutes(norm)} × ${absence.fraction}`">
-        <span class="tabular-nums">{{
-          absence.kind === "flex_off" ? "0:00" : formatMinutes(Math.round(norm * absence.fraction))
-        }}</span>
+      <TableCell
+        dense
+        numeric
+        :title="`${absence.kind} · ${absence.fraction} of the day, as recorded`"
+      >
+        <span class="tabular-nums">{{ formatMinutes(absenceCreditMinutes(absence, norm)) }}</span>
       </TableCell>
       <TableCell :data-r="mainRow" :data-c="6" dense :class="cellClass(mainRow, 6)">
         <Select
@@ -452,7 +455,7 @@ async function createProject(): Promise<void> {
           <span
             v-if="marker('projectId')"
             class="shrink-0 text-xs text-[var(--ui-muted)]"
-            :title="`${marker('projectId')} other segment project(s)`"
+            :title="`${marker('projectId')} more segment(s) on another project`"
             >{{ marker("projectId") }}</span
           >
         </div>
@@ -471,7 +474,7 @@ async function createProject(): Promise<void> {
           <span
             v-if="marker('taskTypeId')"
             class="shrink-0 text-xs text-[var(--ui-muted)]"
-            :title="`${marker('taskTypeId')} other segment task(s)`"
+            :title="`${marker('taskTypeId')} more segment(s) with another task`"
             >{{ marker("taskTypeId") }}</span
           >
         </div>
@@ -490,7 +493,7 @@ async function createProject(): Promise<void> {
           <span
             v-if="marker('officeId')"
             class="shrink-0 text-xs text-[var(--ui-muted)]"
-            :title="`${marker('officeId')} other segment location(s)`"
+            :title="`${marker('officeId')} more segment(s) at another place`"
             >{{ marker("officeId") }}</span
           >
         </div>

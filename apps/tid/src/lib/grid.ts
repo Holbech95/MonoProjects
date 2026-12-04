@@ -122,14 +122,10 @@ const DAY_START = 8 * 60;
  * A fresh work day sized to the norm: 08:00 plus the norm plus the default
  * break, so `worked` lands on the norm before anyone touches a cell.
  */
-export function blankWorkEntry(
-  context: GridContext,
-  previous: WorkEntryInput | null = null,
-): WorkEntryInput {
+export function blankWorkEntry(context: GridContext): WorkEntryInput {
   const end = context.norm > 0 ? DAY_START + context.norm + context.break.defaultMinutes : 16 * 60;
   const start: ClockTime = minutesToClock(DAY_START);
   const endTime = minutesToClock(end);
-  const source = previous?.segments.at(-1) ?? null;
 
   return {
     kind: "work",
@@ -137,13 +133,13 @@ export function blankWorkEntry(
     segments: [
       {
         order: 0,
-        officeId: source?.officeId ?? context.defaults.officeId,
-        transport: source?.transport ?? "none",
+        officeId: context.defaults.officeId,
+        transport: "none",
         start,
         end: endTime,
         minutes: null,
-        projectId: source?.projectId ?? context.defaults.projectId,
-        taskTypeId: source?.taskTypeId ?? context.defaults.taskTypeId,
+        projectId: context.defaults.projectId,
+        taskTypeId: context.defaults.taskTypeId,
       },
     ],
     breakTaken: true,

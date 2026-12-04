@@ -432,7 +432,7 @@ watch(
 </script>
 
 <template>
-  <div ref="gridEl" class="flex flex-col gap-1">
+  <div ref="gridEl" data-grid class="flex flex-col gap-1">
     <Table>
       <thead>
         <tr>

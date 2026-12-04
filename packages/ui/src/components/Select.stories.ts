@@ -75,6 +75,7 @@ export const Variants: Story = {
 };
 
 export const WithCreate: Story = {
+  args: { createLabel: "New project", placeholder: "Project" },
   render: (args) => ({
     components: { Select },
     setup() {
@@ -84,15 +85,11 @@ export const WithCreate: Story = {
     },
     template: `
       <div class="flex max-w-64 flex-col gap-2">
-        <Select
-          v-bind="args"
-          v-model="value"
-          :options="args.options"
-          create-label="New project"
-          placeholder="Project"
-          @create="created += 1"
-        />
+        <Select v-bind="args" v-model="value" @create="created += 1" />
         <p class="text-sm text-[var(--ui-muted)]">create emitted {{ created }}×</p>
+        <p class="text-xs text-[var(--ui-muted)]">
+          The last row is a real option: arrows reach it, Enter fires <code>create</code>.
+        </p>
       </div>
     `,
   }),

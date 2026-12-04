@@ -28,6 +28,17 @@ export type {
 
 export type DataMode = "real" | "mock";
 
+/** A failed request, with the status the server answered so callers can branch. */
+export class ApiFailure extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiFailure";
+    this.status = status;
+  }
+}
+
 interface DatabaseResponse {
   mode: DataMode;
   database: Database;
@@ -43,7 +54,10 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
 
   if (!response.ok) {
-    throw new Error(payload?.error ?? `${method} ${url} failed with ${response.status}`);
+    throw new ApiFailure(
+      payload?.error ?? `${method} ${url} failed with ${response.status}`,
+      response.status,
+    );
   }
 
   return payload as T;

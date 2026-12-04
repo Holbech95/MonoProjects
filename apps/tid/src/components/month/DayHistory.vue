@@ -10,7 +10,7 @@ import { Badge, Button, Dialog, EmptyState } from "@monoprojects/ui";
 import { onMounted, ref } from "vue";
 
 import { toEntryInput } from "../../lib/grid";
-import { useDatabaseStore } from "../../stores/db";
+import { ApiFailure, useDatabaseStore } from "../../stores/db";
 
 const props = defineProps<{ date: ISODate }>();
 
@@ -23,6 +23,7 @@ const emit = defineEmits<{
 const store = useDatabaseStore();
 const records = ref<ChangeRecord[]>([]);
 const loading = ref(true);
+const error = ref("");
 
 const ENTITY_DATE = (record: ChangeRecord): ISODate | null => {
   const after = record.after as Partial<Entry> | null;
@@ -79,8 +80,14 @@ async function restore(record: ChangeRecord): Promise<void> {
       emit("restored");
       emit("close");
       return;
-    } catch {
-      // Fall through to the write path below.
+    } catch (cause) {
+      // A 409 means a newer entry took the date, so restoring this version has
+      // to overwrite it. Any other failure is a real error, not an invitation
+      // to write a whole new day.
+      if (!(cause instanceof ApiFailure) || cause.status !== 409) {
+        error.value = (cause as Error).message;
+        return;
+      }
     }
   }
 
@@ -97,6 +104,8 @@ async function restore(record: ChangeRecord): Promise<void> {
     @update:open="(open: boolean) => !open && emit('close')"
   >
     <div class="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
+      <p v-if="error" class="text-sm text-[var(--ui-danger)]" role="alert">{{ error }}</p>
+
       <p v-if="loading" class="text-sm text-[var(--ui-muted)]">Reading the change log…</p>
 
       <EmptyState

@@ -1,5 +1,5 @@
 import type { EntryInput, ISODate } from "@monoprojects/tid-schema";
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, type Ref } from "vue";
 
 import { sameInput, toEntryInput } from "../lib/grid";
 import { useDatabaseStore } from "../stores/db";
@@ -103,23 +103,50 @@ export function useDaySession() {
     refreshSaving();
   }
 
-  async function persist(step: Step): Promise<void> {
+  interface Commit {
+    side: "before" | "after";
+    /** The stack the finished step is pushed onto (undo, or redo when undoing). */
+    offer: Ref<Step[]>;
+    /** An undo step also kills the redo branch; a replay must not. */
+    clearRedo: boolean;
+  }
+
+  /**
+   * The one write path. `persist`, a bulk fill and an undo/redo replay all come
+   * here, so failure cleanup (timers, pending steps, drafts) exists in exactly
+   * one place instead of three that drift.
+   */
+  async function commit(step: Step, options: Commit): Promise<void> {
+    const ops = options.side === "before" ? [...step.ops].reverse() : [...step.ops];
+
     inFlight += 1;
     refreshSaving();
 
     try {
-      for (const op of step.ops) {
-        await writeDay(op.date, op.after);
+      for (const op of ops) {
+        const target = op[options.side];
+
+        if (sameInput(serverInput(op.date), target)) {
+          drafts.set(op.date, target);
+          continue;
+        }
+
+        await writeDay(op.date, target);
+        drafts.set(op.date, target);
       }
 
-      undoStack.value = [...undoStack.value, step].slice(-HISTORY_LIMIT);
-      redoStack.value = [];
+      options.offer.value = [...options.offer.value, step].slice(-HISTORY_LIMIT);
+      if (options.clearRedo) redoStack.value = [];
     } catch (cause) {
       fail(step, (cause as Error).message);
     } finally {
       inFlight -= 1;
       refreshSaving();
     }
+  }
+
+  function persist(step: Step): Promise<void> {
+    return commit(step, { side: "after", offer: undoStack, clearRedo: true });
   }
 
   function flushDay(date: ISODate): void {
@@ -186,27 +213,7 @@ export function useDaySession() {
     if (ops.length === 0) return;
 
     error.value = "";
-    const step: Step = { label, ops };
-    inFlight += 1;
-    refreshSaving();
-
-    void enqueue(async () => {
-      try {
-        for (const op of ops) {
-          await writeDay(op.date, op.after);
-        }
-
-        undoStack.value = [...undoStack.value, step].slice(-HISTORY_LIMIT);
-        redoStack.value = [];
-      } catch (cause) {
-        error.value = (cause as Error).message;
-
-        for (const op of ops) drafts.delete(op.date);
-      } finally {
-        inFlight -= 1;
-        refreshSaving();
-      }
-    });
+    void enqueue(() => persist({ label, ops }));
   }
 
   /**
@@ -226,7 +233,7 @@ export function useDaySession() {
     if (!step) return;
 
     undoStack.value = undoStack.value.slice(0, -1);
-    await enqueue(() => replay(step, "before", redoStack));
+    await enqueue(() => commit(step, { side: "before", offer: redoStack, clearRedo: false }));
   }
 
   async function redo(): Promise<void> {
@@ -236,42 +243,7 @@ export function useDaySession() {
     if (!step) return;
 
     redoStack.value = redoStack.value.slice(0, -1);
-    await enqueue(() => replay(step, "after", undoStack));
-  }
-
-  /** Write the recorded side of every op, newest first, then offer the inverse. */
-  async function replay(
-    step: Step,
-    side: "before" | "after",
-    offer: typeof undoStack,
-  ): Promise<void> {
-    const ops = side === "before" ? [...step.ops].reverse() : [...step.ops];
-
-    inFlight += 1;
-    refreshSaving();
-
-    try {
-      for (const op of ops) {
-        const target = op[side];
-
-        if (sameInput(serverInput(op.date), target)) {
-          drafts.set(op.date, target);
-          continue;
-        }
-
-        await writeDay(op.date, target);
-        drafts.set(op.date, target);
-      }
-
-      offer.value = [...offer.value, step].slice(-HISTORY_LIMIT);
-    } catch (cause) {
-      error.value = (cause as Error).message;
-
-      for (const op of ops) drafts.delete(op.date);
-    } finally {
-      inFlight -= 1;
-      refreshSaving();
-    }
+    await enqueue(() => commit(step, { side: "after", offer: undoStack, clearRedo: false }));
   }
 
   /** Stop tracking a date, so the next render reads the server's row again. */
@@ -284,7 +256,6 @@ export function useDaySession() {
 
   const canUndo = computed(() => undoStack.value.length > 0);
   const canRedo = computed(() => redoStack.value.length > 0);
-  const lastLabel = computed(() => undoStack.value.at(-1)?.label ?? "");
 
   return {
     entryFor,
@@ -296,9 +267,7 @@ export function useDaySession() {
     forget,
     canUndo,
     canRedo,
-    lastLabel,
     saving,
     error,
-    historyDepth: computed(() => undoStack.value.length),
   };
 }
