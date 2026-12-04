@@ -197,12 +197,23 @@ function setMainHours(minutes: number | null): void {
 
   // `minutes` is a gross span to rule 2, so a worked number is stored with the
   // break added back — otherwise the cell and the week subtotal disagree.
+  //
+  // "Typing the computed total clears the override" has to compare against the
+  // day as it would be *without* the override: the displayed value already
+  // includes it, so comparing with `dayWorked(current)` would clear the number
+  // the user just confirmed. An emptied duration-only day stores the break, so
+  // its worked total is 0 rather than -break.
+  const plain = dayWorked({
+    ...current,
+    segments: current.segments.map((row, index) => (index === 0 ? { ...row, minutes: null } : row)),
+  });
+
   const override =
-    minutes === null || minutes === dayWorked(current)
+    minutes === null || minutes === plain
       ? timed
         ? null
-        : 0
-      : minutes + breakMinutes;
+        : breakMinutes
+      : Math.min(24 * 60, minutes + breakMinutes);
 
   const entry = current;
 

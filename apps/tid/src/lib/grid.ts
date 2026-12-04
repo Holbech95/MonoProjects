@@ -187,13 +187,13 @@ export function withKind(
   const absence = blankAbsenceEntry(context, kind);
   const previous = entry && entry.kind !== "work" ? entry : null;
 
-  if (!previous) return absence;
+  if (!previous) return { ...absence, note };
 
   return {
     ...absence,
     fraction: previous.fraction,
     costMinutes: previous.costMinutes,
-    lotId: previous.lotId,
+    lotId: kind === "sick" || kind === "flex_off" ? null : previous.lotId,
     sickCategory: kind === "sick" ? (previous.sickCategory ?? absence.sickCategory) : null,
     reason: previous.reason,
     note,
@@ -240,7 +240,14 @@ export function readCell(entry: EntryInput | null, segment: number, column: Grid
   if (column === "break") return entry.breakMinutes;
   if (column === "type") return "work";
   if (column === "note") return entry.note;
-  if (column === "hours") return dayWorked(entry);
+  if (column === "hours") {
+    // One segment: the cell is the day's worked total. Several: it is the
+    // segment's own minutes, because the day's break cannot be split between
+    // them.
+    return entry.segments.length === 1
+      ? dayWorked(entry)
+      : segmentMinutes(segmentOf(entry, segment));
+  }
 
   const source = segmentOf(entry, segment);
 
@@ -326,9 +333,17 @@ export function writeCell(
       return retimed(withTime(current, segment, "end", asTime(value)), current, context);
     case "hours": {
       const row = current.segments[Math.min(segment, current.segments.length - 1)]!;
-      const breakMinutes = current.breakTaken ? current.breakMinutes : 0;
+      // One segment: the cell carries the day's worked total, so the break is
+      // part of the number. Several: each row carries its own minutes and the
+      // day's break is subtracted once, on the day row.
+      const single = current.segments.length === 1;
+      const breakMinutes = single && current.breakTaken ? current.breakMinutes : 0;
       const minutes =
-        value === null ? (row.start === null ? 0 : null) : Number(value) + breakMinutes;
+        value === null
+          ? row.start === null
+            ? breakMinutes
+            : null
+          : Math.min(24 * 60, Number(value) + breakMinutes);
 
       return {
         ...current,
