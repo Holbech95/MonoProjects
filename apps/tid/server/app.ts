@@ -15,6 +15,7 @@ import { ZodError, type ZodType, type z } from "zod";
 
 import { ApiError, describeZodError } from "./errors.ts";
 import { registerEntries } from "./entries.ts";
+import { readPayload } from "./request.ts";
 import {
   holidayCreateSchema,
   holidayPatchSchema,
@@ -34,25 +35,6 @@ export interface TidApi {
   app: Hono;
   mode: TidMode;
   dataDir: string;
-}
-
-// ── request plumbing ───────────────────────────────────────
-async function readJson(context: Context): Promise<unknown> {
-  try {
-    return await context.req.json();
-  } catch {
-    throw new ApiError(400, "The request body must be valid JSON.");
-  }
-}
-
-async function payload<S extends ZodType>(context: Context, schema: S): Promise<z.output<S>> {
-  const parsed = schema.safeParse(await readJson(context));
-
-  if (!parsed.success) {
-    throw new ApiError(400, describeZodError(parsed.error), { issues: parsed.error.issues });
-  }
-
-  return parsed.data;
 }
 
 // ── catalogues ─────────────────────────────────────────────
@@ -87,7 +69,7 @@ function registerCatalogue<T extends { id: string }, C extends object, P extends
     new ApiError(404, `No ${config.noun.toLowerCase()} with id ${id}.`);
 
   app.post(items, async (request) => {
-    const input = await payload(request, config.createSchema);
+    const input = await readPayload(request, config.createSchema);
 
     const item = mutate(context, (db) => {
       const created = config.make(input, `${config.entity}-${randomUUID()}`);
@@ -108,7 +90,7 @@ function registerCatalogue<T extends { id: string }, C extends object, P extends
 
   app.patch(`${items}/:id`, async (request) => {
     const id = request.req.param("id");
-    const input = await payload(request, config.patchSchema);
+    const input = await readPayload(request, config.patchSchema);
     assertHasFields(input);
 
     const item = mutate(context, (db) => {
@@ -288,7 +270,7 @@ export function createApi(): TidApi {
   );
 
   app.put("/api/settings", async (request) => {
-    const patch = await payload(request, settingsPatchSchema);
+    const patch = await readPayload(request, settingsPatchSchema);
     assertHasFields(patch);
 
     const settings = mutate(context, (db) => {

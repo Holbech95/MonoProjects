@@ -1,8 +1,10 @@
 # 03 — The month grid
 
-Status: open
+Status: done
 Type: task
 Blocked by: 02
+
+_Delivered in `a7ec59a` with review fixes in `67e0b40`, `d7e8a6c`, `a5aa5fd` and `88519ad`. The acceptance month was run against the mock fixture (never `data/`), including the hand-calculated week subtotals; see the commits for the deviations and the follow-ups._
 
 ## Read first
 

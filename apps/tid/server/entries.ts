@@ -9,10 +9,11 @@ import type {
   WorkEntry,
   WorkSegment,
 } from "@monoprojects/tid-schema";
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 
-import { ApiError, describeZodError } from "./errors.ts";
+import { ApiError } from "./errors.ts";
 import { entryInputSchema } from "./inputs.ts";
+import { readPayload } from "./request.ts";
 import { appendChange, mutate, type DataContext } from "./write.ts";
 
 /**
@@ -20,24 +21,6 @@ import { appendChange, mutate, type DataContext } from "./write.ts";
  * soft-deleted, restorable. Every branch reads fresh inside `mutate` and logs a
  * change record, so the per-day history drawer can replay any of them.
  */
-
-async function readEntryPayload(context: Context): Promise<EntryInput> {
-  let raw: unknown;
-
-  try {
-    raw = await context.req.json();
-  } catch {
-    throw new ApiError(400, "The request body must be valid JSON.");
-  }
-
-  const parsed = entryInputSchema.safeParse(raw);
-
-  if (!parsed.success) {
-    throw new ApiError(400, describeZodError(parsed.error), { issues: parsed.error.issues });
-  }
-
-  return parsed.data;
-}
 
 /** Store order as 0..n-1 whatever order the client sent them in. */
 function normaliseSegments(segments: WorkSegment[]): WorkSegment[] {
@@ -114,7 +97,7 @@ function withMetadata(input: EntryInput, metadata: EntryMetadata): Entry {
 
 export function registerEntries(app: Hono, context: DataContext): void {
   app.post("/api/entries", async (request) => {
-    const input = await readEntryPayload(request);
+    const input = await readPayload(request, entryInputSchema);
 
     const entry = mutate(context, (db) => {
       assertReferences(db, input);
@@ -151,7 +134,7 @@ export function registerEntries(app: Hono, context: DataContext): void {
 
   app.patch("/api/entries/:date", async (request) => {
     const date = request.req.param("date");
-    const input = await readEntryPayload(request);
+    const input = await readPayload(request, entryInputSchema);
 
     if (input.date !== date) {
       throw new ApiError(400, `The body is for ${input.date} but the URL names ${date}.`);

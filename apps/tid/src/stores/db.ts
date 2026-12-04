@@ -44,6 +44,11 @@ interface DatabaseResponse {
   database: Database;
 }
 
+/** Replace the row with the same id, wherever it sits in the list. */
+function replaceEntry(database: Database, entry: Entry): void {
+  database.entries = database.entries.map((row) => (row.id === entry.id ? entry : row));
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const response = await fetch(url, {
     method,
@@ -117,11 +122,7 @@ export const useDatabaseStore = defineStore("database", {
     async patchEntry(date: ISODate, input: EntryInput) {
       const { entry } = await request<{ entry: Entry }>("PATCH", `/api/entries/${date}`, input);
 
-      if (this.database) {
-        this.database.entries = this.database.entries.map((row) =>
-          row.id === entry.id ? entry : row,
-        );
-      }
+      if (this.database) replaceEntry(this.database, entry);
 
       return entry;
     },
@@ -129,11 +130,7 @@ export const useDatabaseStore = defineStore("database", {
     async deleteEntry(id: string) {
       const { entry } = await request<{ entry: Entry }>("DELETE", `/api/entries/${id}`);
 
-      if (this.database) {
-        this.database.entries = this.database.entries.map((row) =>
-          row.id === entry.id ? entry : row,
-        );
-      }
+      if (this.database) replaceEntry(this.database, entry);
 
       return entry;
     },
@@ -141,11 +138,7 @@ export const useDatabaseStore = defineStore("database", {
     async restoreEntry(id: string) {
       const { entry } = await request<{ entry: Entry }>("POST", `/api/entries/${id}/restore`);
 
-      if (this.database) {
-        this.database.entries = this.database.entries.map((row) =>
-          row.id === entry.id ? entry : row,
-        );
-      }
+      if (this.database) replaceEntry(this.database, entry);
 
       return entry;
     },

@@ -35,7 +35,6 @@ import {
   removeSegment,
   differingSegments,
   segmentWorked,
-  withBreakResolved,
   writeCell,
 } from "../../lib/grid";
 import { useDatabaseStore } from "../../stores/db";
@@ -166,12 +165,16 @@ function setType(kind: string | null): void {
   setting("type", kind === "work" ? "work" : ((kind ?? "work") as AbsenceKind));
 }
 
+/**
+ * Rule 3: `breakTaken: false` excludes the deduction, so the flag alone decides
+ * the arithmetic (rule 2 ignores `breakMinutes` when it is false). The stored
+ * number is left alone, which is what makes unticking and reticking lossless —
+ * zeroing it here is how the deduction used to be lost for good.
+ */
 function setBreakTaken(taken: boolean): void {
   if (!work.value) return;
 
-  const resolved = withBreakResolved(work.value, work.value, props.breakRule).breakMinutes;
-
-  emit("edit", { ...work.value, breakTaken: taken, breakMinutes: taken ? resolved : 0 });
+  emit("edit", { ...work.value, breakTaken: taken });
 }
 
 /** Typing the computed total back in clears the override instead of pinning it. */
@@ -383,7 +386,7 @@ async function createProject(): Promise<void> {
           <div class="w-16">
             <DurationInput
               dense
-              :model-value="work ? work.breakMinutes : 0"
+              :model-value="breakTaken && work ? work.breakMinutes : 0"
               :min="0"
               :disabled="!work || !breakTaken"
               :aria-label="`Break minutes on ${date}`"
