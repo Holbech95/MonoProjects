@@ -1,3 +1,4 @@
+import { isWeekend, weekdayOf } from "./calendar.ts";
 import { ruleAt, sortByEffectiveFrom } from "./rules.ts";
 import type {
   BreakRule,
@@ -101,9 +102,9 @@ export function dayNormMinutes(settings: Settings, date: ISODate, holidays: Holi
 
   if (holiday) return holiday.normMinutes;
 
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  if (isWeekend(date)) return 0;
 
-  if (weekday === 0 || weekday === 6) return 0;
+  const weekday = weekdayOf(date);
 
   // A date older than every rule (the grid renders whole ISO weeks, so January
   // starts in December) falls back to the earliest schedule rather than

@@ -5,10 +5,10 @@ import {
   eachDate,
   type EntryInput,
   formatMinutes,
+  isWeekend,
   monthBounds,
   resolveBreakMinutes,
   spanMinutes,
-  weekdayOf,
 } from "@monoprojects/tid-schema";
 import { Button, Notice, TimeInput } from "@monoprojects/ui";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -112,9 +112,7 @@ function fillWeekdays(): void {
   let kept = 0;
 
   for (const date of eachDate(first, last)) {
-    const weekday = weekdayOf(date);
-
-    if (weekday === 0 || weekday === 6) continue;
+    if (isWeekend(date)) continue;
     if (dayNormMinutes(database.settings, date, database.holidays) === 0) continue;
 
     if (session.entryFor(date) !== null) {

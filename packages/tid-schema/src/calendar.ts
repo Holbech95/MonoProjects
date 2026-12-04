@@ -52,6 +52,12 @@ export function weekdayOf(date: ISODate): number {
   return parseISODate(date).getUTCDay();
 }
 
+/** Saturday or Sunday — the one place that decides what a weekend is. */
+export function isWeekend(date: ISODate): boolean {
+  const weekday = weekdayOf(date);
+  return weekday === 0 || weekday === 6;
+}
+
 /** The Monday on or before `date`. ISO weeks start on Monday. */
 export function startOfISOWeek(date: ISODate): ISODate {
   const offset = (weekdayOf(date) + 6) % 7;

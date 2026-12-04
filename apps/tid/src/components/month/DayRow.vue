@@ -37,6 +37,7 @@ import {
   segmentWorked,
   writeCell,
 } from "../../lib/grid";
+import { formatDay } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 
 const props = defineProps<{
@@ -124,20 +125,24 @@ const absence = computed(() => (props.entry && props.entry.kind !== "work" ? pro
 
 const planned = computed(() => props.entry !== null && props.date > props.today);
 
-const dayLabel = computed(() =>
-  new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${props.date}T00:00:00Z`)),
-);
+const dayLabel = computed(() => formatDay(props.date));
 
 const weekNumber = computed(() => isoWeek(props.date).week);
 
 const mainStart = computed(() => work.value?.segments[0]?.start ?? null);
 const mainEnd = computed(() => work.value?.segments.at(-1)?.end ?? null);
 const worked = computed(() => (work.value ? dayWorked(work.value) : 0));
+
+/** What the Hours column shows: worked minutes, override or not. */
+const mainHours = computed(() => {
+  const current = work.value;
+  if (!current) return 0;
+
+  const minutes = current.segments[0]?.minutes ?? null;
+  if (minutes === null) return dayWorked(current);
+
+  return minutes - (current.breakTaken ? current.breakMinutes : 0);
+});
 
 const canSplit = computed(() => (work.value?.segments.length ?? 0) < 4);
 const showSegments = computed(() => props.expanded && work.value !== null);
@@ -188,9 +193,16 @@ function setMainHours(minutes: number | null): void {
 
   const segment = current.segments[0]!;
   const timed = segment.start !== null && segment.end !== null;
+  const breakMinutes = current.breakTaken ? current.breakMinutes : 0;
 
+  // `minutes` is a gross span to rule 2, so a worked number is stored with the
+  // break added back — otherwise the cell and the week subtotal disagree.
   const override =
-    minutes === null || minutes === dayWorked(current) ? (timed ? null : 0) : minutes;
+    minutes === null || minutes === dayWorked(current)
+      ? timed
+        ? null
+        : 0
+      : minutes + breakMinutes;
 
   const entry = current;
 
@@ -418,7 +430,7 @@ async function createProject(): Promise<void> {
             <DurationInput
               v-if="work && work.segments.length === 1"
               dense
-              :model-value="work.segments[0]?.minutes ?? worked"
+              :model-value="mainHours"
               :aria-label="`Hours on ${date}`"
               @update:model-value="setMainHours"
             />
@@ -602,6 +614,7 @@ async function createProject(): Promise<void> {
           dense
           :model-value="segment.minutes ?? segmentWorked(work, index)"
           :aria-label="`Segment ${index + 1} hours on ${date}`"
+          :title="'Segment minutes; the day break is deducted once, on the day row'"
           @update:model-value="setSegmentHours(index, $event)"
         />
       </TableCell>

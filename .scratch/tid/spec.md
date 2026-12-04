@@ -21,7 +21,7 @@ Diagrams of the runtime flow: [`data-flow.md`](data-flow.md).
 | Types          | `packages/tid-schema` exports zod schemas → TS types, plus derived view-model interfaces. Server validates on read and write; corrupt JSON fails loudly at boot, not halfway through the grid. |
 | UI language    | English by default, with a DA/EN switch. All strings go through a `t()` composable from day one (two plain dictionaries, selected locale kept in `localStorage`). No i18n library.             |
 | Boot           | Deferred. v1 runs with `pnpm --filter @monoprojects/tid dev` on port 4317. systemd user unit at the end.                                                                                       |
-| Tests          | Deliberately minimal — no test suite in v1. All hour/balance arithmetic lives in pure functions so it _can_ be tested later.                                                                   |
+| Tests          | Deliberately small: the pure arithmetic in `tid-schema` (calendar, entry math, rules, schemas) is unit-tested, and `pnpm check` runs the suite. No component or end-to-end suite in v1.        |
 
 Git safety: `apps/tid/data/` is gitignored, and the server refuses to start if git tracks `db.json`.
 
@@ -355,6 +355,6 @@ Acceptance: `pnpm tid:mock:reset && pnpm tid:mock` shows the badge, September re
 - Package names `@monoprojects/tid` and `@monoprojects/tid-schema`; port **4317**; data at `apps/tid/data/db.json`.
 - i18n is a 40-line `t()` composable, not `vue-i18n`.
 - This spec lives at `.scratch/tid/spec.md` **in MonoProjects** (the owning repo), following the same convention as the home repo.
-- No tests in v1; the arithmetic is pure functions for later.
+- Tests cover the pure arithmetic in `tid-schema` only; no component or end-to-end suite in v1.
 
 Out of scope for v1: systemd boot service, PWA/mobile, CSV/PDF anywhere, DKK amounts, multi-user, auth.

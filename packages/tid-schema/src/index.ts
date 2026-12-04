@@ -34,6 +34,7 @@ export {
   addDays,
   eachDate,
   isISODate,
+  isWeekend,
   isoWeek,
   monthBounds,
   monthGridRange,

@@ -6,11 +6,11 @@ import {
   type EntryInput,
   formatMinutes,
   isoWeek,
+  isWeekend,
   type ISODate,
   monthGridRange,
   sumTotals,
   toISODate,
-  weekdayOf,
 } from "@monoprojects/tid-schema";
 import { IconButton, Table, TableCell, TableHeader, TableRow } from "@monoprojects/ui";
 import { computed, ref, watch } from "vue";
@@ -25,6 +25,7 @@ import {
   withBreakResolved,
   writeCell,
 } from "../../lib/grid";
+import { formatDay, formatShortDay } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 import DayHistory from "./DayHistory.vue";
 import DayRow from "./DayRow.vue";
@@ -110,7 +111,15 @@ const weeks = computed(() => {
 
   for (const group of groups) {
     group.totals = sumTotals(
-      group.days.map((date) => dayTotals(props.session.entryFor(date), normFor(date))),
+      group.days.map((date) => {
+        const entry = props.session.entryFor(date);
+
+        // Rule 5: a future date with nothing on it does not count towards the
+        // balance, so it must not drag the week down either.
+        if (entry === null && date > today) return { worked: 0, norm: 0, balance: 0 };
+
+        return dayTotals(entry, normFor(date));
+      }),
     );
     group.label = rangeLabel(group.days);
   }
@@ -148,27 +157,10 @@ const rendered = computed<RenderedDay[]>(() => {
 const rowOf = computed(() => new Map(rendered.value.map((day) => [day.date, day.mainRow])));
 
 function rangeLabel(range: ISODate[]): string {
-  const first = range[0]!;
-  const last = range.at(-1)!;
-  const short = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-
-  return `${short.format(new Date(`${first}T00:00:00Z`))} – ${short.format(new Date(`${last}T00:00:00Z`))}`;
+  return `${formatShortDay(range[0]!)} – ${formatShortDay(range.at(-1)!)}`;
 }
 
-function dayLabel(date: ISODate): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
-}
-
-const isWeekend = (date: ISODate) => [0, 6].includes(weekdayOf(date));
+const dayLabel = formatDay;
 
 function isThin(date: ISODate): boolean {
   if (props.session.entryFor(date) !== null) return false;

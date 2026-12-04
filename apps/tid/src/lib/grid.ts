@@ -125,7 +125,11 @@ const QUARTER = 15;
  * break, so `worked` lands on the norm before anyone touches a cell.
  */
 export function blankWorkEntry(context: GridContext): WorkEntryInput {
-  const end = context.norm > 0 ? DAY_START + context.norm + context.break.defaultMinutes : 16 * 60;
+  // Only pad the day by the break when the rule would actually deduct one:
+  // a half-day holiday (3:30) must not open at 4:00.
+  const deducts = context.norm + context.break.defaultMinutes > context.break.thresholdMinutes;
+  const padding = deducts ? context.break.defaultMinutes : 0;
+  const end = context.norm > 0 ? DAY_START + context.norm + padding : 16 * 60;
   const start: ClockTime = minutesToClock(DAY_START);
   const endTime = minutesToClock(end);
 
@@ -181,7 +185,19 @@ export function withKind(
   if (entry && entry.kind === kind) return entry;
 
   const absence = blankAbsenceEntry(context, kind);
-  return { ...absence, note, reason: entry?.kind !== "work" ? (entry?.reason ?? "") : "" };
+  const previous = entry && entry.kind !== "work" ? entry : null;
+
+  if (!previous) return absence;
+
+  return {
+    ...absence,
+    fraction: previous.fraction,
+    costMinutes: previous.costMinutes,
+    lotId: previous.lotId,
+    sickCategory: kind === "sick" ? (previous.sickCategory ?? absence.sickCategory) : null,
+    reason: previous.reason,
+    note,
+  };
 }
 
 // ── reading and writing one cell ───────────────────────────
@@ -310,7 +326,9 @@ export function writeCell(
       return retimed(withTime(current, segment, "end", asTime(value)), current, context);
     case "hours": {
       const row = current.segments[Math.min(segment, current.segments.length - 1)]!;
-      const minutes = value === null && row.start === null ? 0 : (value as Minutes | null);
+      const breakMinutes = current.breakTaken ? current.breakMinutes : 0;
+      const minutes =
+        value === null ? (row.start === null ? 0 : null) : Number(value) + breakMinutes;
 
       return {
         ...current,
@@ -395,7 +413,7 @@ function retimed(
   // whether there is a span to resolve against — not the row that changed.
   if (daySpanMinutes(next.segments) === 0) return next;
 
-  return settled(next, previous, context);
+  return withBreakResolved(next, previous, context.break);
 }
 
 function asTime(value: unknown): ClockTime | null {
@@ -409,15 +427,6 @@ function withMinutes(
 ): WorkSegment[] {
   const at = Math.min(index, segments.length - 1);
   return segments.map((segment, position) => (position === at ? { ...segment, minutes } : segment));
-}
-
-/** Re-resolve the break after a time change, keeping a manual override. */
-function settled(
-  next: WorkEntryInput,
-  previous: WorkEntryInput,
-  context: GridContext,
-): WorkEntryInput {
-  return withBreakResolved(next, previous, context.break);
 }
 
 // ── segments ───────────────────────────────────────────────

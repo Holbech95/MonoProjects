@@ -25,7 +25,7 @@ const records = ref<ChangeRecord[]>([]);
 const loading = ref(true);
 const error = ref("");
 
-const ENTITY_DATE = (record: ChangeRecord): ISODate | null => {
+const entryDate = (record: ChangeRecord): ISODate | null => {
   const after = record.after as Partial<Entry> | null;
   const before = record.before as Partial<Entry> | null;
   return after?.date ?? before?.date ?? null;
@@ -35,7 +35,7 @@ onMounted(async () => {
   await store.load();
 
   records.value = (store.database?.changeLog ?? []).filter(
-    (record) => record.entity === "entry" && ENTITY_DATE(record) === props.date,
+    (record) => record.entity === "entry" && entryDate(record) === props.date,
   );
   loading.value = false;
 });
