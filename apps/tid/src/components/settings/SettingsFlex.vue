@@ -56,7 +56,7 @@ async function save() {
         hint="Optional target in h:mm. Leave empty for no target."
         html-for="flex-target"
       >
-        <DurationInput id="flex-target" v-model="target" />
+        <DurationInput id="flex-target" v-model="target" :min="-1440" />
       </Field>
 
       <div class="flex items-end">

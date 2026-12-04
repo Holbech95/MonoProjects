@@ -16,7 +16,6 @@ const props = withDefaults(
 );
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
-const FALLBACK = "#000000";
 
 const text = ref(model.value);
 const problem = ref("");
@@ -28,7 +27,9 @@ watch(model, (value) => {
   problem.value = "";
 });
 
-const swatch = computed(() => (HEX.test(model.value) ? model.value : FALLBACK));
+// A valid hex is needed by the native picker; an invalid one renders a token
+// swatch instead of inventing a colour.
+const swatch = computed(() => (HEX.test(model.value) ? model.value : null));
 const showProblem = computed(() => problem.value || (props.invalid ? " " : ""));
 
 function emitColour(value: string) {
@@ -58,12 +59,18 @@ function onPicker(event: Event) {
   <div class="flex flex-col gap-1">
     <div class="flex items-center gap-2">
       <input
+        v-if="swatch"
         type="color"
         :value="swatch"
         :disabled="disabled"
         aria-label="Pick a colour"
         class="h-10 w-12 shrink-0 cursor-pointer rounded-[var(--ui-radius)] border border-[var(--ui-border)] bg-[var(--ui-surface)] p-1 disabled:cursor-not-allowed disabled:opacity-60"
         @input="onPicker"
+      />
+      <div
+        v-else
+        aria-hidden="true"
+        class="h-10 w-12 shrink-0 rounded-[var(--ui-radius)] border border-[var(--ui-danger)] bg-[var(--ui-bg)]"
       />
       <TextInput
         :id="id"

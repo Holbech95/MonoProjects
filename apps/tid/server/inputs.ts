@@ -25,7 +25,7 @@ const minutes = z
   .int()
   .min(0, "Minutes cannot be negative")
   .max(24 * 60);
-const days = z.number().min(0, "Days cannot be negative").max(366);
+const days = z.number().min(0, "Days cannot be negative").max(31);
 const monthKey = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use a month as YYYY-MM");
 
 // ── catalogues ─────────────────────────────────────────────
@@ -103,7 +103,13 @@ export const settingsPatchSchema = z
       .object({
         reset: flexResetSchema,
         carryOver: z.boolean(),
-        targetMinutes: minutes.nullable(),
+        // A flex balance is routinely negative, so this one is signed.
+        targetMinutes: z
+          .number()
+          .int()
+          .min(-24 * 60)
+          .max(24 * 60)
+          .nullable(),
       })
       .partial()
       .optional(),

@@ -13,7 +13,12 @@ import type { Database } from "./types.ts";
 export const isoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date as YYYY-MM-DD")
-  .refine((value) => !Number.isNaN(Date.parse(value)), "Use a real date (YYYY-MM-DD)");
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00Z`);
+    // Date.parse rolls 2026-02-31 over to March; only a round-trip proves the
+    // calendar date exists as written.
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, "Use a real date (YYYY-MM-DD)");
 const clockTimeSchema = z.string();
 const instantSchema = z.string();
 const minutesSchema = z.number().int();
@@ -126,13 +131,16 @@ export const flexResetSchema = z.enum([
 ]);
 
 export const vacationConfigSchema = z.object({
-  accrualStartMonth: z.number().int(),
-  accrualMonths: z.number().int(),
-  windowMonths: z.number().int(),
-  statutoryDaysPerYear: z.number(),
-  specialDaysPerYear: z.number(),
-  carryOverMaxDays: z.number(),
-  monthlyDayOverrides: z.record(z.string(), z.number()),
+  accrualStartMonth: z.number().int().min(1).max(12),
+  accrualMonths: z.number().int().min(1).max(24),
+  windowMonths: z.number().int().min(1).max(36),
+  statutoryDaysPerYear: z.number().min(0).max(366),
+  specialDaysPerYear: z.number().min(0).max(366),
+  carryOverMaxDays: z.number().min(0).max(366),
+  monthlyDayOverrides: z.record(
+    z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use a month as YYYY-MM"),
+    z.number().min(0).max(31),
+  ),
 });
 
 export const settingsSchema = z.object({

@@ -24,28 +24,36 @@ const props = withDefaults(
   },
 );
 
-const HOURS = /^(\d{1,2})$/;
-const CLOCK = /^(\d{1,2}):([0-5]\d)$/;
+const HOURS = /^(-?)(\d{1,2})$/;
+const CLOCK = /^(-?)(\d{1,2}):([0-5]\d)$/;
 const ERROR = "Use h:mm, e.g. 7:30";
 
-/** Minutes as `h:mm` — 450 → "7:30", 0 → "0:00". */
+/** Minutes as `h:mm` — 450 → "7:30", 0 → "0:00", −90 → "-1:30". */
 function format(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return `${hours}:${String(rest).padStart(2, "0")}`;
+  const sign = minutes < 0 ? "-" : "";
+  const absolute = Math.abs(minutes);
+  const hours = Math.floor(absolute / 60);
+  const rest = absolute % 60;
+  return `${sign}${hours}:${String(rest).padStart(2, "0")}`;
 }
 
-/** Strictly `h:mm` (or bare hours). Returns null for "nothing typed". */
+/** Strictly `h:mm` (or bare hours), optionally negative. Null means "empty". */
 function parse(text: string): number | null | undefined {
   const value = text.trim();
 
   if (value === "") return null;
 
   const clock = CLOCK.exec(value);
-  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  if (clock) {
+    const sign = clock[1] === "-" ? -1 : 1;
+    return sign * (Number(clock[2]) * 60 + Number(clock[3]));
+  }
 
   const hours = HOURS.exec(value);
-  if (hours) return Number(hours[1]) * 60;
+  if (hours) {
+    const sign = hours[1] === "-" ? -1 : 1;
+    return sign * Number(hours[2]) * 60;
+  }
 
   return undefined;
 }
