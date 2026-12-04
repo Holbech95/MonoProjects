@@ -25,6 +25,7 @@ import {
   withBreakResolved,
   writeCell,
 } from "../../lib/grid";
+import { t } from "../../i18n";
 import { formatDay, formatShortDay } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 import DayHistory from "./DayHistory.vue";
@@ -454,19 +455,19 @@ watch(
     <Table>
       <thead>
         <tr>
-          <TableHeader dense>Date</TableHeader>
-          <TableHeader dense numeric>Wk</TableHeader>
-          <TableHeader dense>Start</TableHeader>
-          <TableHeader dense>End</TableHeader>
-          <TableHeader dense>Break</TableHeader>
-          <TableHeader dense numeric>Hours</TableHeader>
-          <TableHeader dense>Type</TableHeader>
-          <TableHeader dense>Project</TableHeader>
-          <TableHeader dense>Task</TableHeader>
-          <TableHeader dense>Location</TableHeader>
-          <TableHeader dense>Transport</TableHeader>
-          <TableHeader dense>Note</TableHeader>
-          <TableHeader dense><span class="sr-only">Actions</span></TableHeader>
+          <TableHeader dense>{{ t("grid.date") }}</TableHeader>
+          <TableHeader dense numeric>{{ t("grid.week") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.start") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.end") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.break") }}</TableHeader>
+          <TableHeader dense numeric>{{ t("grid.hours") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.chipType") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.project") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.task") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.location") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.transport") }}</TableHeader>
+          <TableHeader dense>{{ t("grid.note") }}</TableHeader>
+          <TableHeader dense><span class="sr-only">{{ t("common.actions") }}</span></TableHeader>
         </tr>
       </thead>
       <tbody @keydown="onKeydown" @focusin="onFocusIn" @mousedown="onMousedown">
@@ -484,11 +485,13 @@ watch(
                   <span class="text-xs">{{ week.week }}</span>
                 </TableCell>
                 <TableCell dense :colspan="10">
-                  <span class="text-xs">{{ holidayOf(date) ? "Holiday" : "Weekend" }}</span>
+                  <span class="text-xs">{{
+                    holidayOf(date) ? t("grid.holiday") : t("grid.weekend")
+                  }}</span>
                 </TableCell>
                 <TableCell dense>
                   <div class="flex justify-end">
-                    <IconButton label="Log time on this day" size="sm" @click="createDay(date)">
+                    <IconButton :label="t('grid.logTime')" size="sm" @click="createDay(date)">
                       <span aria-hidden="true" class="text-sm leading-none">＋</span>
                     </IconButton>
                   </div>
@@ -526,15 +529,15 @@ watch(
                 @click="toggleWeek(week.key)"
               >
                 <span aria-hidden="true">{{ collapsedWeeks.has(week.key) ? "▸" : "▾" }}</span>
-                Week {{ week.week }} · {{ week.label }}
+                {{ t("grid.weekLabel", { week: week.week, range: week.label }) }}
               </button>
             </TableCell>
-            <TableCell dense :colspan="2" numeric
-              >Worked {{ formatMinutes(week.totals.worked) }}</TableCell
-            >
-            <TableCell dense :colspan="2" numeric
-              >Norm {{ formatMinutes(week.totals.norm) }}</TableCell
-            >
+            <TableCell dense :colspan="2" numeric>{{
+              t("grid.weekWorked", { value: formatMinutes(week.totals.worked) })
+            }}</TableCell>
+            <TableCell dense :colspan="2" numeric>{{
+              t("grid.weekNorm", { value: formatMinutes(week.totals.norm) })
+            }}</TableCell>
             <TableCell
               dense
               :colspan="2"
@@ -547,8 +550,11 @@ watch(
                     : 'text-[var(--ui-muted)]'
               "
             >
-              Balance {{ week.totals.balance > 0 ? "+" : ""
-              }}{{ formatMinutes(week.totals.balance) }}
+              {{
+                t("grid.weekBalance", {
+                  value: `${week.totals.balance > 0 ? "+" : ""}${formatMinutes(week.totals.balance)}`,
+                })
+              }}
             </TableCell>
             <TableCell dense :colspan="5"></TableCell>
           </TableRow>
@@ -556,10 +562,7 @@ watch(
       </tbody>
     </Table>
 
-    <p class="text-xs text-[var(--ui-muted)]">
-      Tab and arrows move between cells, Enter down a column, Ctrl+D copies the previous day,
-      Ctrl+Enter fills the selected range. Weekends and holidays stay thin until they carry time.
-    </p>
+    <p class="text-xs text-[var(--ui-muted)]">{{ t("grid.help") }}</p>
 
     <DayHistory
       v-if="historyDate"

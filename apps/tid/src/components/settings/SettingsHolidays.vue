@@ -18,6 +18,7 @@ import {
 } from "@monoprojects/ui";
 
 import { useRowFeedback } from "../../composables/useRowFeedback";
+import { t } from "../../i18n";
 import { useDatabaseStore, type HolidayInput } from "../../stores/db";
 
 interface HolidayRow {
@@ -43,6 +44,8 @@ const rows = ref<HolidayRow[]>(
 
 const { feedback, report, attempt, armed, arm } = useRowFeedback();
 
+const fallbackName = computed(() => t("holidays.fallbackName"));
+
 const groups = computed(() => {
   const byYear = new Map<string, HolidayRow[]>();
 
@@ -65,17 +68,17 @@ function toInput(row: HolidayRow): HolidayInput {
 
 async function save(row: HolidayRow) {
   if (!row.date || !row.name.trim()) {
-    report(row.id, "danger", "A holiday needs a date and a name.");
+    report(row.id, "danger", t("holidays.dateAndName"));
     return;
   }
 
-  await attempt(row.id, () => store.updateHoliday(row.id, toInput(row)));
+  await attempt(row.id, () => store.updateHoliday(row.id, toInput(row)), t("common.saved"));
 }
 
 async function remove(row: HolidayRow) {
   if (!arm(row.id)) return;
 
-  if (await attempt(row.id, () => store.deleteHoliday(row.id), "Deleted.")) {
+  if (await attempt(row.id, () => store.deleteHoliday(row.id), t("common.deleted"))) {
     rows.value = rows.value.filter((existing) => existing.id !== row.id);
   }
 }
@@ -90,12 +93,12 @@ const adding = ref(false);
 
 async function add() {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) {
-    addError.value = "Pick a date (YYYY-MM-DD).";
+    addError.value = t("holidays.dateRequired");
     return;
   }
 
   if (!draft.name.trim()) {
-    addError.value = "A holiday needs a name.";
+    addError.value = t("holidays.nameRequired");
     return;
   }
 
@@ -130,16 +133,13 @@ async function add() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <Card title="Holidays">
-      <p class="mb-3 text-sm text-[var(--ui-muted)]">
-        A holiday overrides a weekday's norm. Allow 0 for a free day, or half a day. Generated
-        holidays become editable when the generator ships (M5).
-      </p>
+    <Card :title="t('holidays.card')">
+      <p class="mb-3 text-sm text-[var(--ui-muted)]">{{ t("holidays.intro") }}</p>
 
       <EmptyState
         v-if="groups.length === 0"
-        title="No holidays"
-        description="Add company days by hand; Danish public holidays are generated in M5."
+        :title="t('holidays.emptyTitle')"
+        :description="t('holidays.emptyBody')"
       />
 
       <div v-for="group in groups" :key="group.year" class="mb-4 last:mb-0">
@@ -148,11 +148,11 @@ async function add() {
         <Table>
           <thead>
             <tr>
-              <TableHeader>Date</TableHeader>
-              <TableHeader>Name</TableHeader>
-              <TableHeader numeric>Norm (h:mm)</TableHeader>
-              <TableHeader>Source</TableHeader>
-              <TableHeader><span class="sr-only">Actions</span></TableHeader>
+              <TableHeader>{{ t("common.date") }}</TableHeader>
+              <TableHeader>{{ t("common.name") }}</TableHeader>
+              <TableHeader numeric>{{ t("holidays.normHeader") }}</TableHeader>
+              <TableHeader>{{ t("holidays.source") }}</TableHeader>
+              <TableHeader><span class="sr-only">{{ t("common.actions") }}</span></TableHeader>
             </tr>
           </thead>
           <tbody>
@@ -163,33 +163,35 @@ async function add() {
                     v-model="row.date"
                     type="date"
                     :disabled="row.source === 'generated'"
-                    :aria-label="`Date of ${row.name || 'holiday'}`"
+                    :aria-label="t('holidays.dateAria', { name: row.name || fallbackName })"
                   />
                 </TableCell>
                 <TableCell>
                   <TextInput
                     v-model="row.name"
                     :disabled="row.source === 'generated'"
-                    :aria-label="`Name of holiday on ${row.date}`"
+                    :aria-label="t('holidays.nameAria', { date: row.date })"
                   />
                 </TableCell>
                 <TableCell numeric>
                   <DurationInput
                     v-model="row.norm"
                     :disabled="row.source === 'generated'"
-                    :aria-label="`Norm for ${row.name || 'holiday'}`"
+                    :aria-label="t('holidays.normAria', { name: row.name || fallbackName })"
                   />
                 </TableCell>
                 <TableCell>
                   <Badge :tone="row.source === 'generated' ? 'neutral' : 'accent'">
-                    {{ row.source === "generated" ? "Generated" : "Manual" }}
+                    {{
+                      row.source === "generated" ? t("holidays.generated") : t("holidays.manual")
+                    }}
                   </Badge>
                 </TableCell>
                 <TableCell>
                   <div v-if="row.source === 'manual'" class="flex justify-end gap-1">
-                    <Button size="sm" @click="save(row)">Save</Button>
+                    <Button size="sm" @click="save(row)">{{ t("common.save") }}</Button>
                     <Button size="sm" variant="danger" @click="remove(row)">
-                      {{ armed(row.id) ? "Confirm" : "Delete" }}
+                      {{ armed(row.id) ? t("common.confirm") : t("common.delete") }}
                     </Button>
                   </div>
                 </TableCell>
@@ -208,15 +210,23 @@ async function add() {
       </div>
     </Card>
 
-    <Card title="Add a holiday">
+    <Card :title="t('holidays.addCard')">
       <div class="grid gap-4 sm:grid-cols-3">
-        <Field label="Date" required html-for="new-holiday-date">
+        <Field :label="t('common.date')" required html-for="new-holiday-date">
           <TextInput id="new-holiday-date" v-model="draft.date" type="date" />
         </Field>
-        <Field label="Name" required html-for="new-holiday-name">
-          <TextInput id="new-holiday-name" v-model="draft.name" placeholder="Christmas Eve" />
+        <Field :label="t('common.name')" required html-for="new-holiday-name">
+          <TextInput
+            id="new-holiday-name"
+            v-model="draft.name"
+            :placeholder="t('holidays.namePlaceholder')"
+          />
         </Field>
-        <Field label="Norm" hint="0:00 for a free day." html-for="new-holiday-norm">
+        <Field
+          :label="t('holidays.norm')"
+          :hint="t('holidays.normHint')"
+          html-for="new-holiday-norm"
+        >
           <DurationInput id="new-holiday-norm" v-model="draft.norm" />
         </Field>
       </div>
@@ -224,7 +234,7 @@ async function add() {
       <Notice v-if="addError" class="mt-3" tone="danger" :message="addError" />
 
       <template #footer>
-        <Button :disabled="adding" @click="add">Add holiday</Button>
+        <Button :disabled="adding" @click="add">{{ t("holidays.add") }}</Button>
       </template>
     </Card>
   </div>

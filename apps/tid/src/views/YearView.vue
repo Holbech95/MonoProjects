@@ -4,6 +4,7 @@ import { Badge, Card, EmptyState, Table, TableCell, TableHeader, TableRow } from
 import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
+import { t } from "../i18n";
 import { daysBetween, yearSummary } from "../lib/calc";
 import { formatDate, formatDays, formatMonth, isYear, localToday } from "../lib/format";
 import { useDatabaseStore } from "../stores/db";
@@ -62,13 +63,23 @@ const lotRows = computed(() =>
     return { row, percent, bar: barTone(percent) };
   }),
 );
+
+function lotKind(kind: string): string {
+  return t(
+    kind === "special"
+      ? "lotKind.special"
+      : kind === "carried"
+        ? "lotKind.carried"
+        : "lotKind.statutory",
+  );
+}
 </script>
 
 <template>
   <section class="flex flex-col gap-6">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-semibold tracking-tight">
-        {{ valid ? year : "Unknown year" }}
+        {{ valid ? year : t("year.unknown") }}
       </h1>
       <div v-if="valid" class="flex items-center gap-1 text-sm">
         <RouterLink
@@ -87,29 +98,33 @@ const lotRows = computed(() =>
     </header>
 
     <p v-if="!valid" class="text-sm text-[var(--ui-danger)]">
-      That is not a year. Use <code>/year/2026</code>.
+      {{ t("year.invalid", { example: "/year/2026" }) }}
     </p>
 
-    <EmptyState v-else-if="!store.loaded" title="Loading" description="Reading the year." />
+    <EmptyState
+      v-else-if="!store.loaded"
+      :title="t('common.loading')"
+      :description="t('year.loading')"
+    />
 
     <p v-else-if="store.error" class="text-sm text-[var(--ui-danger)]" role="alert">
       {{ store.error }}
     </p>
 
     <template v-else-if="summary">
-      <Card title="Months" padded>
+      <Card :title="t('year.months')" padded>
         <Table>
           <thead>
             <TableRow>
-              <TableHeader>Month</TableHeader>
-              <TableHeader numeric>Worked</TableHeader>
-              <TableHeader numeric>Norm</TableHeader>
-              <TableHeader numeric>Balance</TableHeader>
-              <TableHeader numeric>Earned</TableHeader>
-              <TableHeader numeric>Used</TableHeader>
-              <TableHeader numeric>Left</TableHeader>
-              <TableHeader numeric>Sick</TableHeader>
-              <TableHeader numeric>Km</TableHeader>
+              <TableHeader>{{ t("common.month") }}</TableHeader>
+              <TableHeader numeric>{{ t("home.worked") }}</TableHeader>
+              <TableHeader numeric>{{ t("home.norm") }}</TableHeader>
+              <TableHeader numeric>{{ t("year.balance") }}</TableHeader>
+              <TableHeader numeric>{{ t("year.earned") }}</TableHeader>
+              <TableHeader numeric>{{ t("common.used") }}</TableHeader>
+              <TableHeader numeric>{{ t("year.left") }}</TableHeader>
+              <TableHeader numeric>{{ t("year.sick") }}</TableHeader>
+              <TableHeader numeric>{{ t("year.km") }}</TableHeader>
             </TableRow>
           </thead>
           <tbody>
@@ -132,7 +147,7 @@ const lotRows = computed(() =>
               <TableCell numeric>{{ month.km }}</TableCell>
             </TableRow>
             <TableRow variant="summary">
-              <TableCell>Year</TableCell>
+              <TableCell>{{ t("common.year") }}</TableCell>
               <TableCell numeric>{{ formatMinutes(totals.worked) }}</TableCell>
               <TableCell numeric>{{ formatMinutes(totals.norm) }}</TableCell>
               <TableCell numeric>{{ formatMinutes(totals.balance) }}</TableCell>
@@ -146,9 +161,9 @@ const lotRows = computed(() =>
         </Table>
       </Card>
 
-      <Card title="Vacation lots">
+      <Card :title="t('year.lots')">
         <p v-if="summary.lots.length === 0" class="text-sm text-[var(--ui-muted)]">
-          No lots touch this year.
+          {{ t("year.noLots") }}
         </p>
 
         <ul v-else class="flex flex-col gap-3">
@@ -156,15 +171,19 @@ const lotRows = computed(() =>
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span class="flex items-center gap-2">
                 <Badge :tone="item.row.lot.kind === 'special' ? 'accent' : 'neutral'">
-                  {{ item.row.lot.kind }}
+                  {{ lotKind(item.row.lot.kind) }}
                 </Badge>
                 <span class="font-medium">{{ item.row.lot.label }}</span>
-                <Badge v-if="item.row.closed" tone="neutral">closed</Badge>
+                <Badge v-if="item.row.closed" tone="neutral">{{ t("year.lotClosed") }}</Badge>
               </span>
               <span class="text-[var(--ui-muted)]">
-                {{ formatDays(item.row.remainingDays) }} of
-                {{ formatDays(item.row.lot.grantedDays) }} d · expires
-                {{ formatDate(item.row.lot.expiresOn) }}
+                {{
+                  t("year.lotSummary", {
+                    remaining: formatDays(item.row.remainingDays),
+                    granted: formatDays(item.row.lot.grantedDays),
+                    date: formatDate(item.row.lot.expiresOn),
+                  })
+                }}
               </span>
             </div>
             <div class="h-2 w-full overflow-hidden rounded-full bg-[var(--ui-bg)]">

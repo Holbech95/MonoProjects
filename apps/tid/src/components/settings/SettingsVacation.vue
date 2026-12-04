@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 import {
   Button,
@@ -16,6 +16,8 @@ import {
 } from "@monoprojects/ui";
 
 import { useWriteStatus } from "../../composables/useWriteStatus";
+import { t } from "../../i18n";
+import { formatMonthName } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 
 interface OverrideRow {
@@ -23,21 +25,6 @@ interface OverrideRow {
   month: string;
   days: number | null;
 }
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -64,10 +51,15 @@ const overrides = ref<OverrideRow[]>(
 const { message, tone, run } = useWriteStatus();
 const problem = ref("");
 
-const monthOptions = MONTHS.map((label, index) => ({
-  value: String(index + 1),
-  label,
-}));
+/** The month names come from `Intl`, so they flip with the language too. */
+const monthOptions = computed(() =>
+  Array.from({ length: 12 }, (_, index) => ({
+    value: String(index + 1),
+    label: formatMonthName(index + 1),
+  })),
+);
+
+const fallbackMonth = computed(() => t("vacationSettings.fallbackMonth"));
 
 function addOverride() {
   overrides.value.push({ id: nextOverrideId++, month: "", days: null });
@@ -83,9 +75,9 @@ function validateOverrides(): string {
   for (const row of overrides.value) {
     const month = row.month.trim();
 
-    if (!MONTH_KEY.test(month)) return `"${row.month}" is not a month — use YYYY-MM, e.g. 2026-09.`;
-    if (seen.has(month)) return `${month} appears twice; keep one override per month.`;
-    if (row.days === null) return `Give ${month} a number of days.`;
+    if (!MONTH_KEY.test(month)) return t("vacationSettings.badMonth", { month: row.month });
+    if (seen.has(month)) return t("vacationSettings.duplicateMonth", { month });
+    if (row.days === null) return t("vacationSettings.monthDaysRequired", { month });
 
     seen.add(month);
   }
@@ -103,7 +95,7 @@ async function save() {
     specialDaysPerYear.value === null ||
     carryOverMaxDays.value === null
   ) {
-    problem.value = "Every number is required — use 0 where you mean none.";
+    problem.value = t("vacationSettings.numbersRequired");
     return;
   }
 
@@ -133,40 +125,37 @@ async function save() {
           monthlyDayOverrides,
         },
       }),
-    "Vacation settings saved.",
+    t("vacationSettings.saved"),
   );
 }
 </script>
 
 <template>
-  <Card title="Vacation">
-    <p class="mb-4 text-sm text-[var(--ui-muted)]">
-      A vacation year starts in the accrual month and runs for the window length; all days accrued
-      in it expire on the window's last day.
-    </p>
+  <Card :title="t('vacationSettings.card')">
+    <p class="mb-4 text-sm text-[var(--ui-muted)]">{{ t("vacationSettings.intro") }}</p>
 
     <div class="grid gap-4 sm:grid-cols-2">
-      <Field label="Accrual starts in" html-for="vacation-start-month">
+      <Field :label="t('vacationSettings.startMonth')" html-for="vacation-start-month">
         <Select id="vacation-start-month" v-model="accrualStartMonth" :options="monthOptions" />
       </Field>
 
       <Field
-        label="Accrual months"
-        hint="Months that earn statutory days."
+        :label="t('vacationSettings.accrualMonths')"
+        :hint="t('vacationSettings.accrualMonthsHint')"
         html-for="vacation-accrual-months"
       >
         <NumberInput id="vacation-accrual-months" v-model="accrualMonths" :min="1" :max="24" />
       </Field>
 
       <Field
-        label="Window months"
-        hint="16 → Sep 2026 to Dec 2027."
+        :label="t('vacationSettings.windowMonths')"
+        :hint="t('vacationSettings.windowMonthsHint')"
         html-for="vacation-window-months"
       >
         <NumberInput id="vacation-window-months" v-model="windowMonths" :min="1" :max="36" />
       </Field>
 
-      <Field label="Statutory days per year" html-for="vacation-statutory">
+      <Field :label="t('vacationSettings.statutory')" html-for="vacation-statutory">
         <NumberInput
           id="vacation-statutory"
           v-model="statutoryDaysPerYear"
@@ -177,8 +166,8 @@ async function save() {
       </Field>
 
       <Field
-        label="Special days per year"
-        hint="Granted at the window start."
+        :label="t('vacationSettings.special')"
+        :hint="t('vacationSettings.specialHint')"
         html-for="vacation-special"
       >
         <NumberInput
@@ -190,7 +179,7 @@ async function save() {
         />
       </Field>
 
-      <Field label="Carry-over maximum (days)" html-for="vacation-carry">
+      <Field :label="t('vacationSettings.carryMax')" html-for="vacation-carry">
         <NumberInput
           id="vacation-carry"
           v-model="carryOverMaxDays"
@@ -201,17 +190,15 @@ async function save() {
       </Field>
     </div>
 
-    <h3 class="mt-6 text-sm font-semibold">Per-month overrides</h3>
-    <p class="mb-2 text-xs text-[var(--ui-muted)]">
-      Replace the even split for one accrual month, e.g. 2.08 days in the first month.
-    </p>
+    <h3 class="mt-6 text-sm font-semibold">{{ t("vacationSettings.overrides") }}</h3>
+    <p class="mb-2 text-xs text-[var(--ui-muted)]">{{ t("vacationSettings.overridesHint") }}</p>
 
     <Table v-if="overrides.length > 0">
       <thead>
         <tr>
-          <TableHeader>Month</TableHeader>
-          <TableHeader numeric>Days</TableHeader>
-          <TableHeader><span class="sr-only">Actions</span></TableHeader>
+          <TableHeader>{{ t("common.month") }}</TableHeader>
+          <TableHeader numeric>{{ t("common.days") }}</TableHeader>
+          <TableHeader><span class="sr-only">{{ t("common.actions") }}</span></TableHeader>
         </tr>
       </thead>
       <tbody>
@@ -220,7 +207,7 @@ async function save() {
             <TextInput
               v-model="row.month"
               placeholder="2026-09"
-              :aria-label="`Month for override ${row.month}`"
+              :aria-label="t('vacationSettings.monthAria', { month: row.month || fallbackMonth })"
             />
           </TableCell>
           <TableCell numeric>
@@ -229,27 +216,31 @@ async function save() {
               :min="0"
               :max="31"
               :step="0.01"
-              :aria-label="`Days for ${row.month || 'override'}`"
+              :aria-label="t('vacationSettings.daysAria', { month: row.month || fallbackMonth })"
             />
           </TableCell>
           <TableCell>
             <div class="flex justify-end">
-              <Button size="sm" variant="danger" @click="removeOverride(row)">Remove</Button>
+              <Button size="sm" variant="danger" @click="removeOverride(row)">
+                {{ t("common.remove") }}
+              </Button>
             </div>
           </TableCell>
         </TableRow>
       </tbody>
     </Table>
 
-    <p v-else class="text-sm text-[var(--ui-muted)]">No overrides — every accrual month is even.</p>
+    <p v-else class="text-sm text-[var(--ui-muted)]">{{ t("vacationSettings.noOverrides") }}</p>
 
-    <Button class="mt-2" size="sm" variant="secondary" @click="addOverride">Add override</Button>
+    <Button class="mt-2" size="sm" variant="secondary" @click="addOverride">
+      {{ t("vacationSettings.addOverride") }}
+    </Button>
 
     <Notice v-if="problem" class="mt-3" tone="danger" :message="problem" />
 
     <template #footer>
       <div class="flex flex-wrap items-center gap-3">
-        <Button @click="save">Save vacation</Button>
+        <Button @click="save">{{ t("vacationSettings.save") }}</Button>
         <Notice v-if="message" :tone="tone" :message="message" />
       </div>
     </template>

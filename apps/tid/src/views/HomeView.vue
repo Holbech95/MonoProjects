@@ -5,6 +5,7 @@ import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 
 import YearCloseDialog from "../components/vacation/YearCloseDialog.vue";
+import { t } from "../i18n";
 import {
   currentVacationYear,
   flexBalance,
@@ -74,7 +75,7 @@ const attention = computed<Attention[]>(() => {
     items.push({
       key: "unlogged",
       tone: "warning",
-      text: `${unlogged.value} weekday${unlogged.value === 1 ? "" : "s"} without an entry in the last 14 days.`,
+      text: t("home.unlogged", { count: unlogged.value }),
       to: monthLink,
     });
   }
@@ -99,7 +100,12 @@ const attention = computed<Attention[]>(() => {
       items.push({
         key: `expiring-${year.id}`,
         tone: daysLeft !== null && daysLeft <= 30 ? "danger" : "warning",
-        text: `${formatDays(days)} d across ${year.id} expire on ${formatDate(expiresOn)} — ${daysLeft} days.`,
+        text: t("home.expiring", {
+          days: formatDays(days),
+          year: year.id,
+          date: formatDate(expiresOn),
+          daysLeft: daysLeft ?? 0,
+        }),
         to: "/vacation",
       });
     }
@@ -108,7 +114,11 @@ const attention = computed<Attention[]>(() => {
       items.push({
         key: `carry-cap-${year.id}`,
         tone: "warning",
-        text: `${formatDays(yearStatus.statutoryRemainingDays)} d of statutory leave left in ${year.id} — only ${formatDays(cap)} can carry into the next year.`,
+        text: t("home.carryCap", {
+          days: formatDays(yearStatus.statutoryRemainingDays),
+          year: year.id,
+          cap: formatDays(cap),
+        }),
         to: "/vacation",
       });
     }
@@ -122,7 +132,7 @@ const attention = computed<Attention[]>(() => {
   <section class="flex flex-col gap-6">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">This vacation year</h1>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t("home.title") }}</h1>
         <p v-if="currentYear" class="mt-1 text-sm text-[var(--ui-muted)]">
           {{ currentYear.id }} · {{ formatDate(currentYear.startsOn) }} –
           {{ formatDate(currentYear.expiresOn) }}
@@ -135,7 +145,7 @@ const attention = computed<Attention[]>(() => {
         :disabled="currentYear.closedAt !== null"
         @click="closeOpen = true"
       >
-        {{ currentYear.closedAt === null ? "Close the year" : "Year closed" }}
+        {{ currentYear.closedAt === null ? t("home.closeYear") : t("home.yearClosed") }}
       </Button>
     </header>
 
@@ -143,71 +153,79 @@ const attention = computed<Attention[]>(() => {
 
     <EmptyState
       v-else-if="!store.loaded"
-      title="Loading"
-      description="Reading the database through /api/db."
+      :title="t('common.loading')"
+      :description="t('home.loading')"
     />
 
     <template v-else-if="db && currentYear && status && windowSummary">
-      <Card :title="`Vacation year ${currentYear.id}`">
+      <Card :title="t('home.vacationYear', { id: currentYear.id })">
         <template #header>
           <Badge :tone="currentYear.closedAt === null ? 'accent' : 'neutral'">
-            {{ currentYear.closedAt === null ? "Current" : "Closed" }}
+            {{ currentYear.closedAt === null ? t("home.current") : t("home.closed") }}
           </Badge>
         </template>
 
         <dl class="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
           <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-              Worked
+              {{ t("home.worked") }}
             </dt>
             <dd class="mt-1 text-2xl font-semibold tabular-nums">
               {{ formatMinutes(windowSummary.totals.worked) }}
             </dd>
-            <p class="text-xs text-[var(--ui-muted)]">since {{ formatDate(windowSummary.from) }}</p>
-          </div>
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">Norm</dt>
-            <dd class="mt-1 text-2xl font-semibold tabular-nums">
-              {{ formatMinutes(windowSummary.totals.norm) }}
-            </dd>
-            <p class="text-xs text-[var(--ui-muted)]">expected in the same window</p>
-          </div>
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">Flex</dt>
-            <dd class="mt-1 text-2xl font-semibold tabular-nums">
-              {{ formatMinutes(flexMinutes) }}
-            </dd>
-            <p class="text-xs text-[var(--ui-muted)]">≈ {{ formatDays(flexDays) }} days</p>
+            <p class="text-xs text-[var(--ui-muted)]">
+              {{ t("home.since", { date: formatDate(windowSummary.from) }) }}
+            </p>
           </div>
           <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-              Vacation left
+              {{ t("home.norm") }}
+            </dt>
+            <dd class="mt-1 text-2xl font-semibold tabular-nums">
+              {{ formatMinutes(windowSummary.totals.norm) }}
+            </dd>
+            <p class="text-xs text-[var(--ui-muted)]">{{ t("home.expected") }}</p>
+          </div>
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
+              {{ t("home.flex") }}
+            </dt>
+            <dd class="mt-1 text-2xl font-semibold tabular-nums">
+              {{ formatMinutes(flexMinutes) }}
+            </dd>
+            <p class="text-xs text-[var(--ui-muted)]">
+              {{ t("home.flexDays", { days: formatDays(flexDays) }) }}
+            </p>
+          </div>
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
+              {{ t("home.vacationLeft") }}
             </dt>
             <dd class="mt-1 text-2xl font-semibold tabular-nums">
               {{ formatDays(status.remainingDays) }} d
             </dd>
             <p class="text-xs text-[var(--ui-muted)]">
-              of {{ formatDays(status.earnedDays) }} earned
+              {{ t("home.ofEarned", { days: formatDays(status.earnedDays) }) }}
             </p>
           </div>
           <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-              Sick days
+              {{ t("home.sickDays") }}
             </dt>
             <dd class="mt-1 text-2xl font-semibold tabular-nums">
               {{ formatDays(windowSummary.totals.sickDays) }}
             </dd>
-            <p class="text-xs text-[var(--ui-muted)]">in this window</p>
+            <p class="text-xs text-[var(--ui-muted)]">{{ t("home.inThisWindow") }}</p>
           </div>
           <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-              Head-office trips
+              {{ t("home.trips") }}
             </dt>
             <dd class="mt-1 text-2xl font-semibold tabular-nums">
               {{ windowSummary.totals.trips }}
             </dd>
             <p class="text-xs text-[var(--ui-muted)]">
-              {{ windowSummary.totals.headOfficeDays }} of them not driven
+              {{ t("home.notDriven", { count: windowSummary.totals.headOfficeDays }) }}
             </p>
           </div>
         </dl>
@@ -215,22 +233,22 @@ const attention = computed<Attention[]>(() => {
         <template #footer>
           <div class="flex flex-wrap items-center gap-4 text-sm">
             <RouterLink to="/vacation" class="font-medium text-[var(--ui-accent)] hover:underline">
-              Lots and history →
+              {{ t("home.lotsLink") }}
             </RouterLink>
             <RouterLink
               :to="`/year/${currentYear.startsOn.slice(0, 4)}`"
               class="font-medium text-[var(--ui-accent)] hover:underline"
             >
-              Year view →
+              {{ t("home.yearLink") }}
             </RouterLink>
             <RouterLink to="/skat" class="font-medium text-[var(--ui-accent)] hover:underline">
-              SKAT →
+              {{ t("nav.skat") }} →
             </RouterLink>
           </div>
         </template>
       </Card>
 
-      <Card title="Needs attention">
+      <Card :title="t('home.attention')">
         <ul v-if="attention.length > 0" class="flex flex-col divide-y divide-[var(--ui-border)]">
           <li
             v-for="item in attention"
@@ -239,54 +257,54 @@ const attention = computed<Attention[]>(() => {
           >
             <span>{{ item.text }}</span>
             <span class="flex items-center gap-2">
-              <Badge :tone="item.tone">{{ item.tone === "danger" ? "Act" : "Watch" }}</Badge>
+              <Badge :tone="item.tone">{{
+                item.tone === "danger" ? t("home.act") : t("home.watch")
+              }}</Badge>
               <RouterLink :to="item.to" class="text-[var(--ui-accent)] hover:underline">
-                Open
+                {{ t("home.openLink") }}
               </RouterLink>
             </span>
           </li>
         </ul>
-        <p v-else class="text-sm text-[var(--ui-muted)]">
-          Nothing pressing: every recent weekday is logged and no lot is close to expiry.
-        </p>
+        <p v-else class="text-sm text-[var(--ui-muted)]">{{ t("home.nothingPressing") }}</p>
       </Card>
 
       <section v-if="previous.length > 0" class="flex flex-col gap-3">
         <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ui-muted)]">
-          Previous years
+          {{ t("home.previousYears") }}
         </h2>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Card
             v-for="entry in previous"
             :key="entry.year.id"
-            :title="`Vacation year ${entry.year.id}`"
+            :title="t('home.vacationYear', { id: entry.year.id })"
           >
             <template #header>
               <Badge :tone="entry.year.closedAt === null ? 'warning' : 'neutral'">
-                {{ entry.year.closedAt === null ? "Open" : "Closed" }}
+                {{ entry.year.closedAt === null ? t("home.open") : t("home.closed") }}
               </Badge>
             </template>
             <dl class="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt class="text-[var(--ui-muted)]">Worked</dt>
+                <dt class="text-[var(--ui-muted)]">{{ t("home.worked") }}</dt>
                 <dd class="font-medium tabular-nums">
                   {{ formatMinutes(entry.summary.totals.worked) }}
                 </dd>
               </div>
               <div>
-                <dt class="text-[var(--ui-muted)]">Norm</dt>
+                <dt class="text-[var(--ui-muted)]">{{ t("home.norm") }}</dt>
                 <dd class="font-medium tabular-nums">
                   {{ formatMinutes(entry.summary.totals.norm) }}
                 </dd>
               </div>
               <div>
-                <dt class="text-[var(--ui-muted)]">Vacation left</dt>
+                <dt class="text-[var(--ui-muted)]">{{ t("home.vacationLeft") }}</dt>
                 <dd class="font-medium tabular-nums">
                   {{ formatDays(entry.status.remainingDays) }} d
                 </dd>
               </div>
               <div>
-                <dt class="text-[var(--ui-muted)]">Sick</dt>
+                <dt class="text-[var(--ui-muted)]">{{ t("year.sick") }}</dt>
                 <dd class="font-medium tabular-nums">
                   {{ formatDays(entry.summary.totals.sickDays) }} d
                 </dd>
@@ -297,7 +315,7 @@ const attention = computed<Attention[]>(() => {
                 :to="`/year/${entry.year.startsOn.slice(0, 4)}`"
                 class="text-sm font-medium text-[var(--ui-accent)] hover:underline"
               >
-                Year view →
+                {{ t("home.yearLink") }}
               </RouterLink>
             </template>
           </Card>
@@ -307,10 +325,6 @@ const attention = computed<Attention[]>(() => {
       <YearCloseDialog v-model:open="closeOpen" :year-id="currentYear.id" />
     </template>
 
-    <EmptyState
-      v-else-if="db"
-      title="No vacation year yet"
-      description="Save the vacation settings once and the ledger is materialised for the current window."
-    />
+    <EmptyState v-else-if="db" :title="t('home.noYearTitle')" :description="t('home.noYearBody')" />
   </section>
 </template>

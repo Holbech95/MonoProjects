@@ -14,6 +14,7 @@ import {
 import { computed, ref, watch } from "vue";
 
 import VacationYearPanel from "../components/vacation/VacationYearPanel.vue";
+import { t, tKind } from "../i18n";
 import { currentVacationYear, vacationYearContaining } from "../lib/calc";
 import { formatDate, formatDays, localToday } from "../lib/format";
 import { toEntryInput } from "../lib/grid";
@@ -90,7 +91,7 @@ const history = computed<SpendRow[]>(() => {
         days: entry.fraction,
         costMinutes: entry.costMinutes,
         note: entry.note,
-        lot: lot?.label ?? "Unassigned",
+        lot: lot?.label ?? t("vacation.unassigned"),
         lotId: entry.lotId,
         lotOptions,
         yearId: lot?.yearId ?? "—",
@@ -119,30 +120,28 @@ async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
 <template>
   <section class="flex flex-col gap-6">
     <header>
-      <h1 class="text-2xl font-semibold tracking-tight">Vacation</h1>
-      <p class="mt-1 text-sm text-[var(--ui-muted)]">
-        Lots, expiry and every day spent. A close carries what the cap allows into the next window.
-      </p>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ t("vacation.title") }}</h1>
+      <p class="mt-1 text-sm text-[var(--ui-muted)]">{{ t("vacation.subtitle") }}</p>
     </header>
 
     <p v-if="store.error" class="text-sm text-[var(--ui-danger)]" role="alert">{{ store.error }}</p>
 
     <EmptyState
       v-else-if="!store.loaded"
-      title="Loading"
-      description="Reading the vacation ledger."
+      :title="t('common.loading')"
+      :description="t('vacation.loading')"
     />
 
     <template v-else-if="db && tabs.length > 0">
-      <Tabs v-model="selectedId" :tabs="tabs" aria-label="Vacation years">
+      <Tabs v-model="selectedId" :tabs="tabs" :aria-label="t('vacation.years')">
         <template v-for="tab in tabs" :key="tab.value" #[tab.value]>
           <VacationYearPanel :year-id="tab.value" />
         </template>
       </Tabs>
 
-      <Card title="Spend history">
+      <Card :title="t('vacation.history')">
         <p v-if="history.length === 0" class="text-sm text-[var(--ui-muted)]">
-          No vacation or special days booked yet.
+          {{ t("vacation.noSpend") }}
         </p>
 
         <template v-else>
@@ -151,21 +150,19 @@ async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
           <Table>
             <thead>
               <TableRow>
-                <TableHeader>Date</TableHeader>
-                <TableHeader>Type</TableHeader>
-                <TableHeader>Year</TableHeader>
-                <TableHeader>Lot</TableHeader>
-                <TableHeader numeric>Days</TableHeader>
-                <TableHeader numeric>Cost</TableHeader>
-                <TableHeader>Note</TableHeader>
+                <TableHeader>{{ t("common.date") }}</TableHeader>
+                <TableHeader>{{ t("common.type") }}</TableHeader>
+                <TableHeader>{{ t("common.year") }}</TableHeader>
+                <TableHeader>{{ t("vacation.lot") }}</TableHeader>
+                <TableHeader numeric>{{ t("common.days") }}</TableHeader>
+                <TableHeader numeric>{{ t("vacation.cost") }}</TableHeader>
+                <TableHeader>{{ t("common.note") }}</TableHeader>
               </TableRow>
             </thead>
             <tbody>
               <TableRow v-for="row in history" :key="`${row.date}-${row.kind}`">
                 <TableCell>{{ formatDate(row.date) }}</TableCell>
-                <TableCell>{{
-                  row.kind === "special_leave" ? "special leave" : row.kind
-                }}</TableCell>
+                <TableCell>{{ tKind(row.kind) }}</TableCell>
                 <TableCell>{{ row.yearId }}</TableCell>
                 <TableCell>
                   <Select
@@ -173,7 +170,7 @@ async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
                     :options="row.lotOptions"
                     dense
                     :disabled="row.lotLocked"
-                    :aria-label="`Lot for ${row.date}`"
+                    :aria-label="t('vacation.lotAria', { date: row.date })"
                     @update:model-value="reassign(row, $event)"
                   />
                 </TableCell>
@@ -189,8 +186,8 @@ async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
 
     <EmptyState
       v-else-if="db"
-      title="No vacation year yet"
-      description="Save the vacation settings once and the ledger is materialised."
+      :title="t('vacation.noYearTitle')"
+      :description="t('vacation.noYearBody')"
     />
   </section>
 </template>

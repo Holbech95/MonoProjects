@@ -11,6 +11,7 @@ import {
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import { t } from "../i18n";
 import { kmTotals, skatYear } from "../lib/calc";
 import { formatMonth, isYear, localToday } from "../lib/format";
 import { useDatabaseStore } from "../stores/db";
@@ -76,16 +77,14 @@ const missingDistance = computed(() =>
   <section class="flex flex-col gap-6">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">SKAT</h1>
-        <p class="mt-1 text-sm text-[var(--ui-muted)]">
-          Days at the head office you did not drive — the befordring number for the year.
-        </p>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t("nav.skat") }}</h1>
+        <p class="mt-1 text-sm text-[var(--ui-muted)]">{{ t("skat.subtitle") }}</p>
       </div>
       <div class="w-28">
         <Select
           :options="yearOptions"
           :model-value="String(year)"
-          aria-label="Year"
+          :aria-label="t('common.year')"
           @update:model-value="pickYear"
         />
       </div>
@@ -95,17 +94,17 @@ const missingDistance = computed(() =>
 
     <EmptyState
       v-else-if="!store.loaded"
-      title="Loading"
-      description="Reading the trips through /api/db."
+      :title="t('common.loading')"
+      :description="t('skat.loading')"
     />
 
     <template v-else-if="skat && km">
-      <Card :title="`Befordring ${year}`">
+      <Card :title="t('skat.befordring', { year })">
         <Table>
           <thead>
             <tr>
-              <TableHeader>Month</TableHeader>
-              <TableHeader numeric>Days not driven</TableHeader>
+              <TableHeader>{{ t("common.month") }}</TableHeader>
+              <TableHeader numeric>{{ t("skat.daysNotDriven") }}</TableHeader>
             </tr>
           </thead>
           <tbody>
@@ -118,31 +117,30 @@ const missingDistance = computed(() =>
               <TableCell numeric>{{ row.notDrivenDays }}</TableCell>
             </TableRow>
             <TableRow variant="summary">
-              <TableCell>Year</TableCell>
+              <TableCell>{{ t("common.year") }}</TableCell>
               <TableCell numeric>{{ skat.notDrivenDays }}</TableCell>
             </TableRow>
           </tbody>
         </Table>
 
         <p v-if="!hasTravel" class="mt-3 text-sm text-[var(--ui-muted)]">
-          No travel-relevant office is recorded in {{ year }}. Flag an office under Settings →
-          Offices, then log a day there.
+          {{ t("skat.noTravel", { year }) }}
         </p>
       </Card>
 
-      <Card :title="`Km driven in ${year}`">
+      <Card :title="t('skat.kmTitle', { year })">
         <p v-if="km.offices.length === 0" class="text-sm text-[var(--ui-muted)]">
-          Nothing was driven this year, so there is no km to record.
+          {{ t("skat.noKm") }}
         </p>
 
         <Table v-else>
           <thead>
             <tr>
-              <TableHeader>Office</TableHeader>
+              <TableHeader>{{ t("skat.office") }}</TableHeader>
               <TableHeader v-for="row in skat.months" :key="row.month" numeric>
                 {{ formatMonth(year, row.month).slice(0, 3) }}
               </TableHeader>
-              <TableHeader numeric>Total</TableHeader>
+              <TableHeader numeric>{{ t("common.total") }}</TableHeader>
             </tr>
           </thead>
           <tbody>
@@ -154,7 +152,7 @@ const missingDistance = computed(() =>
               <TableCell numeric>{{ office.total }}</TableCell>
             </TableRow>
             <TableRow variant="summary">
-              <TableCell>All offices</TableCell>
+              <TableCell>{{ t("skat.allOffices") }}</TableCell>
               <TableCell v-for="(kmValue, index) in km.months" :key="index" numeric>
                 {{ kmValue === 0 ? "" : kmValue }}
               </TableCell>
@@ -164,8 +162,11 @@ const missingDistance = computed(() =>
         </Table>
 
         <p v-if="missingDistance.length > 0" class="mt-3 text-sm text-[var(--ui-warning)]">
-          {{ missingDistance.map((office) => office.officeName).join(", ") }} has no distance set,
-          so its driven days read 0 km. Set it under Settings → Offices and they reprice.
+          {{
+            t("skat.missingDistance", {
+              offices: missingDistance.map((office) => office.officeName).join(", "),
+            })
+          }}
         </p>
       </Card>
     </template>

@@ -5,6 +5,7 @@ import { ruleAt, sortByEffectiveFrom } from "@monoprojects/tid-schema";
 import { Badge, Button, Card, DurationInput, Field, Notice } from "@monoprojects/ui";
 
 import { useWriteStatus } from "../../composables/useWriteStatus";
+import { t } from "../../i18n";
 import { useDatabaseStore } from "../../stores/db";
 
 interface NormDraft {
@@ -18,10 +19,16 @@ interface BreakDraft {
   thresholdMinutes: number | null;
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-
 const store = useDatabaseStore();
 const settings = computed(() => store.database!.settings);
+
+const WEEKDAYS = computed(() => [
+  t("weekday.mon"),
+  t("weekday.tue"),
+  t("weekday.wed"),
+  t("weekday.thu"),
+  t("weekday.fri"),
+]);
 
 /** Local calendar date, not UTC — a CET evening must not look like tomorrow. */
 function todayISO(): string {
@@ -106,7 +113,7 @@ function addNormRule() {
   normProblem.value = "";
 
   if (normRows.value.some((row) => row.effectiveFrom === today)) {
-    normProblem.value = "A norm rule already starts today — edit that row instead.";
+    normProblem.value = t("norms.alreadyToday");
     return;
   }
 
@@ -123,7 +130,7 @@ function addBreakRule() {
   breakProblem.value = "";
 
   if (breakRows.value.some((row) => row.effectiveFrom === today)) {
-    breakProblem.value = "A break rule already starts today — edit that row instead.";
+    breakProblem.value = t("break.alreadyToday");
     return;
   }
 
@@ -141,7 +148,7 @@ async function saveNorms() {
   normProblem.value = "";
 
   if (normRows.value.some((row) => row.weekdays.some((minutes) => minutes === null))) {
-    normProblem.value = "Every weekday needs a duration.";
+    normProblem.value = t("norms.weekdayRequired");
     return;
   }
 
@@ -156,7 +163,7 @@ async function saveNorms() {
     ],
   }));
 
-  const saved = await runNorms(() => store.saveSettings({ norms }), "Norm rules saved.");
+  const saved = await runNorms(() => store.saveSettings({ norms }), t("norms.saved"));
 
   if (saved) {
     normRows.value = store.database!.settings.norms.map((rule) => ({
@@ -170,7 +177,7 @@ async function saveBreaks() {
   breakProblem.value = "";
 
   if (breakRows.value.some((row) => row.defaultMinutes === null || row.thresholdMinutes === null)) {
-    breakProblem.value = "Both the default break and the threshold are required.";
+    breakProblem.value = t("break.required");
     return;
   }
 
@@ -180,7 +187,7 @@ async function saveBreaks() {
     thresholdMinutes: row.thresholdMinutes ?? 0,
   }));
 
-  const saved = await runBreaks(() => store.saveSettings({ breaks }), "Break rules saved.");
+  const saved = await runBreaks(() => store.saveSettings({ breaks }), t("break.saved"));
 
   if (saved) {
     breakRows.value = store.database!.settings.breaks.map((rule) => ({
@@ -194,17 +201,14 @@ async function saveBreaks() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <Card title="Norm">
-      <p class="mb-3 text-sm text-[var(--ui-muted)]">
-        Minutes expected per weekday. Editing the rule that starts in the past changes historical
-        norms and balances; a new rule only affects days from its start date.
-      </p>
+    <Card :title="t('norms.card')">
+      <p class="mb-3 text-sm text-[var(--ui-muted)]">{{ t("norms.intro") }}</p>
 
       <Notice
         v-if="!currentNorm.inForce"
         class="mb-3"
         tone="warning"
-        :message="`No norm rule is in force today yet; the earliest starts ${settings.norms[0]?.effectiveFrom ?? 'later'}. Add a rule effective today.`"
+        :message="t('norms.noRule', { date: settings.norms[0]?.effectiveFrom ?? t('norms.later') })"
       />
 
       <div class="flex flex-col gap-3">
@@ -215,14 +219,16 @@ async function saveBreaks() {
         >
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <span class="text-sm font-medium tabular-nums">{{ row.effectiveFrom }}</span>
-            <Badge v-if="row.effectiveFrom === today" tone="accent">Today</Badge>
-            <Badge v-else-if="row.effectiveFrom < today">Past</Badge>
-            <Badge v-else tone="success">Future</Badge>
+            <Badge v-if="row.effectiveFrom === today" tone="accent">{{
+              t("norms.badgeToday")
+            }}</Badge>
+            <Badge v-else-if="row.effectiveFrom < today">{{ t("norms.badgePast") }}</Badge>
+            <Badge v-else tone="success">{{ t("norms.badgeFuture") }}</Badge>
             <span
               v-if="row.effectiveFrom < today && isNormDirty(row)"
               class="text-xs text-[var(--ui-warning)]"
             >
-              Unsaved change to a past rule
+              {{ t("norms.unsavedPast") }}
             </span>
           </div>
 
@@ -231,9 +237,9 @@ async function saveBreaks() {
               v-for="(day, dayIndex) in WEEKDAYS"
               :key="day"
               :label="day"
-              :html-for="`norm-${index}-${day}`"
+              :html-for="`norm-${index}-${dayIndex}`"
             >
-              <DurationInput :id="`norm-${index}-${day}`" v-model="row.weekdays[dayIndex]" />
+              <DurationInput :id="`norm-${index}-${dayIndex}`" v-model="row.weekdays[dayIndex]" />
             </Field>
           </div>
         </div>
@@ -243,30 +249,29 @@ async function saveBreaks() {
         v-if="normHistoryAtRisk"
         class="mt-3"
         tone="warning"
-        message="A rule that starts before today has unsaved changes. Saving recalculates historical norms and balances."
+        :message="t('norms.historyAtRisk')"
       />
       <Notice v-if="normProblem" class="mt-3" tone="danger" :message="normProblem" />
       <Notice v-if="normMessage" class="mt-3" :tone="normTone" :message="normMessage" />
 
       <template #footer>
         <div class="flex flex-wrap gap-2">
-          <Button @click="saveNorms">Save norms</Button>
-          <Button variant="secondary" @click="addNormRule">Add rule effective today</Button>
+          <Button @click="saveNorms">{{ t("norms.save") }}</Button>
+          <Button variant="secondary" @click="addNormRule">{{ t("norms.addRule") }}</Button>
         </div>
       </template>
     </Card>
 
-    <Card title="Break">
-      <p class="mb-3 text-sm text-[var(--ui-muted)]">
-        The break is deducted from a work day once its span exceeds the threshold. Both numbers are
-        effective-dated like the norms.
-      </p>
+    <Card :title="t('break.card')">
+      <p class="mb-3 text-sm text-[var(--ui-muted)]">{{ t("break.intro") }}</p>
 
       <Notice
         v-if="!currentBreak.inForce"
         class="mb-3"
         tone="warning"
-        :message="`No break rule is in force today yet; the earliest starts ${settings.breaks[0]?.effectiveFrom ?? 'later'}. Add a rule effective today.`"
+        :message="
+          t('break.noRule', { date: settings.breaks[0]?.effectiveFrom ?? t('norms.later') })
+        "
       />
 
       <div class="flex flex-col gap-3">
@@ -277,22 +282,24 @@ async function saveBreaks() {
         >
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <span class="text-sm font-medium tabular-nums">{{ row.effectiveFrom }}</span>
-            <Badge v-if="row.effectiveFrom === today" tone="accent">Today</Badge>
-            <Badge v-else-if="row.effectiveFrom < today">Past</Badge>
-            <Badge v-else tone="success">Future</Badge>
+            <Badge v-if="row.effectiveFrom === today" tone="accent">{{
+              t("norms.badgeToday")
+            }}</Badge>
+            <Badge v-else-if="row.effectiveFrom < today">{{ t("norms.badgePast") }}</Badge>
+            <Badge v-else tone="success">{{ t("norms.badgeFuture") }}</Badge>
             <span
               v-if="row.effectiveFrom < today && isBreakDirty(row)"
               class="text-xs text-[var(--ui-warning)]"
             >
-              Unsaved change to a past rule
+              {{ t("norms.unsavedPast") }}
             </span>
           </div>
 
           <div class="grid gap-2 sm:grid-cols-2">
-            <Field label="Default break" :html-for="`break-default-${index}`">
+            <Field :label="t('break.default')" :html-for="`break-default-${index}`">
               <DurationInput :id="`break-default-${index}`" v-model="row.defaultMinutes" />
             </Field>
-            <Field label="Deduct when the day exceeds" :html-for="`break-threshold-${index}`">
+            <Field :label="t('break.threshold')" :html-for="`break-threshold-${index}`">
               <DurationInput :id="`break-threshold-${index}`" v-model="row.thresholdMinutes" />
             </Field>
           </div>
@@ -303,15 +310,15 @@ async function saveBreaks() {
         v-if="breakHistoryAtRisk"
         class="mt-3"
         tone="warning"
-        message="A break rule that starts before today has unsaved changes. Saving recalculates historical hours."
+        :message="t('break.historyAtRisk')"
       />
       <Notice v-if="breakProblem" class="mt-3" tone="danger" :message="breakProblem" />
       <Notice v-if="breakMessage" class="mt-3" :tone="breakTone" :message="breakMessage" />
 
       <template #footer>
         <div class="flex flex-wrap gap-2">
-          <Button @click="saveBreaks">Save break rules</Button>
-          <Button variant="secondary" @click="addBreakRule">Add rule effective today</Button>
+          <Button @click="saveBreaks">{{ t("break.save") }}</Button>
+          <Button variant="secondary" @click="addBreakRule">{{ t("break.addRule") }}</Button>
         </div>
       </template>
     </Card>

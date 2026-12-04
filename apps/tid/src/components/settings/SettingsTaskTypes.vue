@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 
 import {
   Button,
@@ -16,6 +16,7 @@ import {
 } from "@monoprojects/ui";
 
 import { useRowFeedback } from "../../composables/useRowFeedback";
+import { t } from "../../i18n";
 import { useDatabaseStore, type TaskTypeInput } from "../../stores/db";
 
 interface TaskTypeRow {
@@ -37,21 +38,25 @@ const rows = ref<TaskTypeRow[]>(
 
 const { feedback, report, attempt, armed, arm } = useRowFeedback();
 
+const fallbackName = computed(() => t("taskTypes.fallbackName"));
+
 async function save(row: TaskTypeRow) {
   if (!row.name.trim()) {
-    report(row.id, "danger", "A task type needs a name.");
+    report(row.id, "danger", t("taskTypes.nameRequired"));
     return;
   }
 
-  await attempt(row.id, () =>
-    store.updateTaskType(row.id, { name: row.name.trim(), active: row.active }),
+  await attempt(
+    row.id,
+    () => store.updateTaskType(row.id, { name: row.name.trim(), active: row.active }),
+    t("common.saved"),
   );
 }
 
 async function remove(row: TaskTypeRow) {
   if (!arm(row.id)) return;
 
-  if (await attempt(row.id, () => store.deleteTaskType(row.id), "Deleted.")) {
+  if (await attempt(row.id, () => store.deleteTaskType(row.id), t("common.deleted"))) {
     rows.value = rows.value.filter((existing) => existing.id !== row.id);
   }
 }
@@ -61,7 +66,7 @@ const adding = ref(false);
 
 async function add() {
   if (!draft.name.trim()) {
-    addError.value = "A task type needs a name.";
+    addError.value = t("taskTypes.nameRequired");
     return;
   }
 
@@ -85,35 +90,41 @@ async function add() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <Card title="Task types">
+    <Card :title="t('taskTypes.card')">
       <EmptyState
         v-if="rows.length === 0"
-        title="No task types"
-        description="Optional labels for what a segment was — development, meeting, support."
+        :title="t('taskTypes.emptyTitle')"
+        :description="t('taskTypes.emptyBody')"
       />
 
       <Table v-else>
         <thead>
           <tr>
-            <TableHeader>Name</TableHeader>
-            <TableHeader>Active</TableHeader>
-            <TableHeader><span class="sr-only">Actions</span></TableHeader>
+            <TableHeader>{{ t("common.name") }}</TableHeader>
+            <TableHeader>{{ t("common.active") }}</TableHeader>
+            <TableHeader><span class="sr-only">{{ t("common.actions") }}</span></TableHeader>
           </tr>
         </thead>
         <tbody>
           <template v-for="row in rows" :key="row.id">
             <TableRow>
               <TableCell>
-                <TextInput v-model="row.name" :aria-label="`Name of ${row.name || 'task type'}`" />
+                <TextInput
+                  v-model="row.name"
+                  :aria-label="t('taskTypes.nameAria', { name: row.name || fallbackName })"
+                />
               </TableCell>
               <TableCell>
-                <Checkbox v-model="row.active" :label="`Active for ${row.name || 'task type'}`" />
+                <Checkbox
+                  v-model="row.active"
+                  :label="t('taskTypes.activeAria', { name: row.name || fallbackName })"
+                />
               </TableCell>
               <TableCell>
                 <div class="flex justify-end gap-1">
-                  <Button size="sm" @click="save(row)">Save</Button>
+                  <Button size="sm" @click="save(row)">{{ t("common.save") }}</Button>
                   <Button size="sm" variant="danger" @click="remove(row)">
-                    {{ armed(row.id) ? "Confirm" : "Delete" }}
+                    {{ armed(row.id) ? t("common.confirm") : t("common.delete") }}
                   </Button>
                 </div>
               </TableCell>
@@ -130,23 +141,25 @@ async function add() {
         </tbody>
       </Table>
 
-      <p class="mt-3 text-xs text-[var(--ui-muted)]">
-        A task type a live entry uses cannot be deleted — deactivate it instead.
-      </p>
+      <p class="mt-3 text-xs text-[var(--ui-muted)]">{{ t("taskTypes.deleteHint") }}</p>
     </Card>
 
-    <Card title="Add a task type">
+    <Card :title="t('taskTypes.addCard')">
       <div class="flex flex-wrap items-end gap-4">
-        <Field label="Name" required html-for="new-task-name" class="min-w-48">
-          <TextInput id="new-task-name" v-model="draft.name" placeholder="Development" />
+        <Field :label="t('common.name')" required html-for="new-task-name" class="min-w-48">
+          <TextInput
+            id="new-task-name"
+            v-model="draft.name"
+            :placeholder="t('taskTypes.namePlaceholder')"
+          />
         </Field>
-        <Checkbox v-model="draft.active" label="Active" />
+        <Checkbox v-model="draft.active" :label="t('common.active')" />
       </div>
 
       <Notice v-if="addError" tone="danger" :message="addError" class="mt-3" />
 
       <template #footer>
-        <Button :disabled="adding" @click="add">Add task type</Button>
+        <Button :disabled="adding" @click="add">{{ t("taskTypes.add") }}</Button>
       </template>
     </Card>
   </div>

@@ -32,7 +32,7 @@ import {
 } from "./inputs.ts";
 import { mergeSettings, validateSettings } from "./settings.ts";
 import { currentMode, readDatabase, resolveDataDir, writeDatabase, type TidMode } from "./store.ts";
-import { localToday } from "../src/lib/format.ts";
+import { localToday } from "../src/lib/today.ts";
 import { closePreview, closeVacationYear, currentWindow, materializeLedger } from "./vacation.ts";
 import { appendChange, mutate, type DataContext } from "./write.ts";
 

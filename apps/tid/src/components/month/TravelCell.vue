@@ -9,6 +9,8 @@ import {
 import { NumberInput, Select } from "@monoprojects/ui";
 import { computed } from "vue";
 
+import { t } from "../../i18n";
+
 /**
  * The transport cell of a work row, rule 10 in one place: the mode selector is
  * revealed only at an office flagged for SKAT — an unflagged office is not a
@@ -31,14 +33,14 @@ const emit = defineEmits<{
   km: [km: number | null];
 }>();
 
-const TRANSPORT_OPTIONS: { value: Transport; label: string }[] = [
-  { value: "none", label: "None" },
-  { value: "drove", label: "Drove" },
-  { value: "colleague", label: "Colleague" },
-  { value: "bike", label: "Bike" },
-  { value: "public", label: "Transit" },
-  { value: "walk", label: "Walk" },
-];
+const transportOptions = computed((): { value: Transport; label: string }[] => [
+  { value: "none", label: t("transport.none") },
+  { value: "drove", label: t("transport.drove") },
+  { value: "colleague", label: t("transport.colleague") },
+  { value: "bike", label: t("transport.bike") },
+  { value: "public", label: t("transport.public") },
+  { value: "walk", label: t("transport.walk") },
+]);
 
 /** Reka refuses `""`, so a cleared Select means "none". */
 function pickTransport(value: string | null): void {
@@ -62,7 +64,7 @@ const km = computed(() => (props.segment ? drivenKm(office.value, props.segment)
       <div class="min-w-0 flex-1">
         <Select
           dense
-          :options="TRANSPORT_OPTIONS"
+          :options="transportOptions"
           :model-value="segment?.transport ?? 'none'"
           :aria-label="label"
           @update:model-value="pickTransport"
@@ -75,17 +77,12 @@ const km = computed(() => (props.segment ? drivenKm(office.value, props.segment)
           :min="0"
           :max="MAX_KM"
           :step="0.1"
-          placeholder="km"
-          :aria-label="`${label} — km`"
+          :placeholder="t('transport.kmPlaceholder')"
+          :aria-label="t('transport.kmAria', { label })"
           @update:model-value="emit('km', $event)"
         />
       </div>
     </div>
-    <span
-      v-else
-      class="text-xs text-[var(--ui-muted)]"
-      title="Transport is recorded at an office flagged for SKAT only"
-      >—</span
-    >
+    <span v-else class="text-xs text-[var(--ui-muted)]" :title="t('transport.onlyFlagged')">—</span>
   </div>
 </template>

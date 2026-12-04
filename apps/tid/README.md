@@ -8,7 +8,8 @@ Design and milestones live in the owning repo: `.scratch/tid/spec.md` and
 `.scratch/tid/issues/`. Ticket 01 delivered the scaffold, 02 the settings
 catalogues and effective-dated rules, 03 the month grid, 04 the balance
 arithmetic and the home, year, vacation and flex screens, 05 the travel km and
-the SKAT page — the Danish dictionary comes later.
+the SKAT page, 06 the Danish dictionary, the holiday generator, the Drive backup
+and the boot unit.
 
 ## Balances, vacation and corrections
 
@@ -112,6 +113,43 @@ pnpm --filter @monoprojects/tid build
 pnpm --filter @monoprojects/tid start   # node server/index.ts
 ```
 
+## Language
+
+English and Danish, switched from the header or Settings → General. Every string
+lives in `src/i18n/en.ts`; `da.ts` is typed as `Record<keyof typeof en, string>`,
+so a key without a Danish translation does not compile. `t(key, params?)` reads
+the `locale` ref, which starts from the browser's `localStorage` override and
+falls back to `settings.locale`; switching writes both, and `localeTag()` keeps
+`Intl` dates and month names in step. Danish terms with no clean translation stay
+Danish: _ferieår_, _feriefridage_, _afspadsering_, _befordring_, _normtid_.
+
+Public holidays are not typed in by hand: the `tid-holidays` skill in the home
+repo generates them into `db.json` (`source: 'generated'`), and a manual row on
+the same date wins.
+
+## Run as a systemd user service
+
+`deploy/tid.service` serves the built app on `127.0.0.1:4317` and restarts it if
+it dies. Build first — the unit serves `dist/`, not the dev server.
+
+```sh
+pnpm --filter @monoprojects/tid build
+mkdir -p ~/.config/systemd/user
+cp apps/tid/deploy/tid.service ~/.config/systemd/user/tid.service
+systemctl --user daemon-reload
+systemctl --user enable --now tid
+systemctl --user status tid
+curl -sI http://127.0.0.1:4317 | head -1
+```
+
+The unit spells the checkout as `%h/Work/MonoProjects/...`; edit the two paths if
+it lives elsewhere. `WantedBy=default.target` starts it at login; for a start at
+boot with no login, `loginctl enable-linger "$USER"`. Logs are in
+`journalctl --user -u tid`; after a rebuild run `systemctl --user restart tid`.
+
+Backups to Drive are a separate timer from the home repo's `tid-backup` skill —
+the server's own `data/backups/` rotation stays local to the machine.
+
 ## Data
 
 - `data/db.json` — real hours. Gitignored; the server refuses to start if git
@@ -142,6 +180,8 @@ pnpm --filter @monoprojects/tid start   # node server/index.ts
 | `server/index.ts`       | Production entry: `/api` + static `dist/` with SPA fallback   |
 | `scripts/mock-db.ts`    | Deterministic fixture generator                               |
 | `scripts/sanity.ts`     | Hand-check: one window's lots and months from the JSON file   |
+| `deploy/tid.service`    | systemd user unit that serves `dist/` on 4317                 |
+| `src/i18n/`             | `en.ts` (source of keys), `da.ts`, the `t()` composable       |
 
 Schemas and types come from `@monoprojects/tid-schema`; interface primitives come
 from `@monoprojects/ui`.

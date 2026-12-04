@@ -38,6 +38,7 @@ import {
   withKm,
   writeCell,
 } from "../../lib/grid";
+import { t, tKind } from "../../i18n";
 import { formatDay } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 import TravelCell from "./TravelCell.vue";
@@ -88,19 +89,18 @@ const officeOptions = computed(() =>
 const TASK_NONE = "__none__";
 
 const taskOptions = computed(() => [
-  { value: TASK_NONE, label: "No task" },
+  { value: TASK_NONE, label: t("grid.noTask") },
   ...(store.database?.taskTypes ?? [])
     .filter((task) => task.active)
     .map((task) => ({ value: task.id, label: task.name })),
 ]);
 
-const TYPE_OPTIONS = [
-  { value: "work", label: "Work" },
-  { value: "vacation", label: "Vacation" },
-  { value: "special_leave", label: "Special leave" },
-  { value: "sick", label: "Sick" },
-  { value: "flex_off", label: "Flex off" },
-];
+const typeOptions = computed(() =>
+  ["work", "vacation", "special_leave", "sick", "flex_off"].map((kind) => ({
+    value: kind,
+    label: tKind(kind),
+  })),
+);
 
 const FRACTION_OPTIONS = [
   { value: "0.25", label: "¼" },
@@ -307,7 +307,7 @@ async function createProject(): Promise<void> {
   const number = projectDraft.number.trim();
 
   if (!number) {
-    projectError.value = "A project needs a number.";
+    projectError.value = t("grid.projectNumberRequired");
     return;
   }
 
@@ -336,7 +336,7 @@ async function createProject(): Promise<void> {
     <TableCell dense :class="cellClass(mainRow, 0)">
       <div class="flex items-center gap-1.5">
         <span class="whitespace-nowrap font-medium">{{ dayLabel }}</span>
-        <Badge v-if="planned" tone="accent">planned</Badge>
+        <Badge v-if="planned" tone="accent">{{ t("grid.planned") }}</Badge>
         <span v-if="holidayName" class="truncate text-xs text-[var(--ui-muted)]">
           {{ holidayName }}
         </span>
@@ -353,32 +353,32 @@ async function createProject(): Promise<void> {
           dense
           :options="FRACTION_OPTIONS"
           :model-value="String(absence.fraction)"
-          :aria-label="`Fraction of ${date}`"
+          :aria-label="t('grid.fractionAria', { date })"
           @update:model-value="setting('fraction', Number($event))"
         />
       </TableCell>
       <TableCell :data-r="mainRow" :data-c="3" dense :colspan="2" :class="cellClass(mainRow, 3)">
         <TextInput
           dense
-          placeholder="Reason"
+          :placeholder="t('common.reason')"
           :model-value="absence.reason"
-          :aria-label="`Reason for ${date}`"
+          :aria-label="t('grid.reasonAria', { date })"
           @update:model-value="setting('reason', $event)"
         />
       </TableCell>
       <TableCell
         dense
         numeric
-        :title="`${absence.kind} · ${absence.fraction} of the day, as recorded`"
+        :title="t('grid.absenceTitle', { kind: tKind(absence.kind), fraction: absence.fraction })"
       >
         <span class="tabular-nums">{{ formatMinutes(absenceCreditMinutes(absence, norm)) }}</span>
       </TableCell>
       <TableCell :data-r="mainRow" :data-c="6" dense :class="cellClass(mainRow, 6)">
         <Select
           dense
-          :options="TYPE_OPTIONS"
+          :options="typeOptions"
           :model-value="absence.kind"
-          :aria-label="`Type for ${date}`"
+          :aria-label="t('grid.typeAria', { date })"
           @update:model-value="setType"
         />
       </TableCell>
@@ -389,9 +389,9 @@ async function createProject(): Promise<void> {
       <TableCell :data-r="mainRow" :data-c="11" dense :class="cellClass(mainRow, 11)">
         <TextInput
           dense
-          placeholder="Note"
+          :placeholder="t('common.note')"
           :model-value="absence.note"
-          :aria-label="`Note for ${date}`"
+          :aria-label="t('grid.noteAria', { date })"
           @update:model-value="setting('note', $event)"
         />
       </TableCell>
@@ -402,7 +402,7 @@ async function createProject(): Promise<void> {
         <TimeInput
           dense
           :model-value="mainStart"
-          :aria-label="`Start on ${date}`"
+          :aria-label="t('grid.startAria', { date })"
           @update:model-value="setCell(0, 'start', $event)"
         />
       </TableCell>
@@ -411,7 +411,7 @@ async function createProject(): Promise<void> {
         <TimeInput
           dense
           :model-value="mainEnd"
-          :aria-label="`End on ${date}`"
+          :aria-label="t('grid.endAria', { date })"
           @update:model-value="setCell(work ? work.segments.length - 1 : 0, 'end', $event)"
         />
       </TableCell>
@@ -421,7 +421,7 @@ async function createProject(): Promise<void> {
           <Checkbox
             :model-value="breakTaken"
             :disabled="!work"
-            :aria-label="`Break taken on ${date}`"
+            :aria-label="t('grid.breakAria', { date })"
             @update:model-value="setBreakTaken($event)"
           />
           <div class="w-16">
@@ -430,7 +430,7 @@ async function createProject(): Promise<void> {
               :model-value="breakTaken && work ? work.breakMinutes : 0"
               :min="0"
               :disabled="!work || !breakTaken"
-              :aria-label="`Break minutes on ${date}`"
+              :aria-label="t('grid.breakMinutesAria', { date })"
               @update:model-value="setCell(0, 'break', $event ?? 0)"
             />
           </div>
@@ -444,20 +444,20 @@ async function createProject(): Promise<void> {
               v-if="work && work.segments.length === 1"
               dense
               :model-value="mainHours"
-              :aria-label="`Hours on ${date}`"
+              :aria-label="t('grid.hoursAria', { date })"
               @update:model-value="setMainHours"
             />
             <span
               v-else
               class="tabular-nums"
-              :title="`Sum of ${work?.segments.length ?? 0} segments minus break`"
+              :title="t('grid.hoursSumTitle', { count: work?.segments.length ?? 0 })"
             >
               {{ formatMinutes(worked) }}
             </span>
           </div>
           <IconButton
             v-if="overridden"
-            label="Clear the hours override"
+            :label="t('grid.clearOverride')"
             size="sm"
             @click="setSegmentHours(0, null)"
           >
@@ -476,10 +476,10 @@ async function createProject(): Promise<void> {
       <TableCell :data-r="mainRow" :data-c="6" dense :class="cellClass(mainRow, 6)">
         <Select
           dense
-          :options="TYPE_OPTIONS"
+          :options="typeOptions"
           :model-value="work ? 'work' : ''"
-          placeholder="Empty"
-          :aria-label="`Type for ${date}`"
+          :placeholder="t('common.empty')"
+          :aria-label="t('grid.typeAria', { date })"
           @update:model-value="setType"
         />
       </TableCell>
@@ -490,16 +490,16 @@ async function createProject(): Promise<void> {
             dense
             :options="projectOptions"
             :model-value="work?.segments[0]?.projectId ?? null"
-            placeholder="Project"
-            create-label="New project"
-            :aria-label="`Project for ${date}`"
+            :placeholder="t('grid.projectPlaceholder')"
+            :create-label="t('grid.newProject')"
+            :aria-label="t('grid.projectAria', { date })"
             @update:model-value="setCell(0, 'project', $event)"
             @create="openProjectDialog"
           />
           <span
             v-if="marker('projectId')"
             class="shrink-0 text-xs text-[var(--ui-muted)]"
-            :title="`${marker('projectId')} more segment(s) on another project`"
+            :title="t('grid.moreProjects', { count: marker('projectId') })"
             >{{ marker("projectId") }}</span
           >
         </div>
@@ -511,14 +511,14 @@ async function createProject(): Promise<void> {
             dense
             :options="taskOptions"
             :model-value="work?.segments[0]?.taskTypeId ?? TASK_NONE"
-            placeholder="Task"
-            :aria-label="`Task for ${date}`"
+            :placeholder="t('grid.taskPlaceholder')"
+            :aria-label="t('grid.taskAria', { date })"
             @update:model-value="setCell(0, 'task', $event === TASK_NONE ? null : $event)"
           />
           <span
             v-if="marker('taskTypeId')"
             class="shrink-0 text-xs text-[var(--ui-muted)]"
-            :title="`${marker('taskTypeId')} more segment(s) with another task`"
+            :title="t('grid.moreTasks', { count: marker('taskTypeId') })"
             >{{ marker("taskTypeId") }}</span
           >
         </div>
@@ -530,14 +530,14 @@ async function createProject(): Promise<void> {
             dense
             :options="officeOptions"
             :model-value="work?.segments[0]?.officeId ?? null"
-            placeholder="Office"
-            :aria-label="`Office for ${date}`"
+            :placeholder="t('grid.officePlaceholder')"
+            :aria-label="t('grid.officeAria', { date })"
             @update:model-value="setCell(0, 'office', $event)"
           />
           <span
             v-if="marker('officeId')"
             class="shrink-0 text-xs text-[var(--ui-muted)]"
-            :title="`${marker('officeId')} more segment(s) at another place`"
+            :title="t('grid.morePlaces', { count: marker('officeId') })"
             >{{ marker("officeId") }}</span
           >
         </div>
@@ -547,7 +547,7 @@ async function createProject(): Promise<void> {
         <TravelCell
           :segment="work?.segments[0] ?? null"
           :offices="offices"
-          :label="`Transport for ${date}`"
+          :label="t('grid.transportAria', { date })"
           @transport="setCell(0, 'transport', $event)"
           @km="setKm(0, $event)"
         />
@@ -556,9 +556,9 @@ async function createProject(): Promise<void> {
       <TableCell :data-r="mainRow" :data-c="11" dense :class="cellClass(mainRow, 11)">
         <TextInput
           dense
-          placeholder="Note"
+          :placeholder="t('common.note')"
           :model-value="work?.note ?? ''"
-          :aria-label="`Note for ${date}`"
+          :aria-label="t('grid.noteAria', { date })"
           @update:model-value="setCell(0, 'note', $event)"
         />
       </TableCell>
@@ -568,7 +568,7 @@ async function createProject(): Promise<void> {
       <div class="flex items-center justify-end gap-0.5">
         <IconButton
           v-if="work"
-          label="Add a segment"
+          :label="t('grid.addSegment')"
           size="sm"
           :disabled="!canSplit"
           @click="split(work.segments.length - 1)"
@@ -577,19 +577,19 @@ async function createProject(): Promise<void> {
         </IconButton>
         <IconButton
           v-if="work && work.segments.length > 1"
-          :label="expanded ? 'Collapse segments' : 'Expand segments'"
+          :label="expanded ? t('grid.collapseSegments') : t('grid.expandSegments')"
           size="sm"
           @click="emit('toggle')"
         >
           <span aria-hidden="true" class="text-sm leading-none">{{ expanded ? "▴" : "▾" }}</span>
         </IconButton>
-        <IconButton label="History" size="sm" @click="emit('history')">
+        <IconButton :label="t('grid.history')" size="sm" @click="emit('history')">
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.2" />
             <path d="M6 3.4V6l1.8 1.1" fill="none" stroke="currentColor" stroke-width="1.2" />
           </svg>
         </IconButton>
-        <IconButton v-if="entry" label="Delete the day" size="sm" @click="emit('remove')">
+        <IconButton v-if="entry" :label="t('grid.deleteDay')" size="sm" @click="emit('remove')">
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.3" />
           </svg>
@@ -609,7 +609,7 @@ async function createProject(): Promise<void> {
         <TimeInput
           dense
           :model-value="segment.start"
-          :aria-label="`Segment ${index + 1} start on ${date}`"
+          :aria-label="t('grid.segmentStartAria', { n: index + 1, date })"
           @update:model-value="setCell(index, 'start', $event)"
         />
       </TableCell>
@@ -617,7 +617,7 @@ async function createProject(): Promise<void> {
         <TimeInput
           dense
           :model-value="segment.end"
-          :aria-label="`Segment ${index + 1} end on ${date}`"
+          :aria-label="t('grid.segmentEndAria', { n: index + 1, date })"
           @update:model-value="setCell(index, 'end', $event)"
         />
       </TableCell>
@@ -626,8 +626,8 @@ async function createProject(): Promise<void> {
         <DurationInput
           dense
           :model-value="segment.minutes ?? segmentWorked(work, index)"
-          :aria-label="`Segment ${index + 1} hours on ${date}`"
-          :title="'Segment minutes; the day break is deducted once, on the day row'"
+          :aria-label="t('grid.segmentHoursAria', { n: index + 1, date })"
+          :title="t('grid.segmentHoursTitle')"
           @update:model-value="setSegmentHours(index, $event)"
         />
       </TableCell>
@@ -638,7 +638,7 @@ async function createProject(): Promise<void> {
           dense
           :options="projectOptions"
           :model-value="segment.projectId"
-          :aria-label="`Segment ${index + 1} project on ${date}`"
+          :aria-label="t('grid.segmentProjectAria', { n: index + 1, date })"
           @update:model-value="setCell(index, 'project', $event)"
         />
       </TableCell>
@@ -647,7 +647,7 @@ async function createProject(): Promise<void> {
           dense
           :options="taskOptions"
           :model-value="segment.taskTypeId ?? TASK_NONE"
-          :aria-label="`Segment ${index + 1} task on ${date}`"
+          :aria-label="t('grid.segmentTaskAria', { n: index + 1, date })"
           @update:model-value="setCell(index, 'task', $event === TASK_NONE ? null : $event)"
         />
       </TableCell>
@@ -656,7 +656,7 @@ async function createProject(): Promise<void> {
           dense
           :options="officeOptions"
           :model-value="segment.officeId"
-          :aria-label="`Segment ${index + 1} office on ${date}`"
+          :aria-label="t('grid.segmentOfficeAria', { n: index + 1, date })"
           @update:model-value="setCell(index, 'office', $event)"
         />
       </TableCell>
@@ -664,7 +664,7 @@ async function createProject(): Promise<void> {
         <TravelCell
           :segment="segment"
           :offices="offices"
-          :label="`Segment ${index + 1} transport on ${date}`"
+          :label="t('grid.segmentTransportAria', { n: index + 1, date })"
           @transport="setCell(index, 'transport', $event)"
           @km="setKm(index, $event)"
         />
@@ -673,7 +673,7 @@ async function createProject(): Promise<void> {
 
       <TableCell dense>
         <div class="flex justify-end">
-          <IconButton label="Remove this segment" size="sm" @click="dropSegment(index)">
+          <IconButton :label="t('grid.removeSegment')" size="sm" @click="dropSegment(index)">
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
               <path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.3" />
             </svg>
@@ -685,17 +685,21 @@ async function createProject(): Promise<void> {
 
   <Dialog
     v-model:open="projectDialogOpen"
-    title="New project"
-    description="It is created and picked for this cell."
+    :title="t('grid.newProjectTitle')"
+    :description="t('grid.newProjectDescription')"
   >
     <div class="flex flex-col gap-3">
-      <Field label="Number" required html-for="grid-project-number">
+      <Field :label="t('common.number')" required html-for="grid-project-number">
         <TextInput id="grid-project-number" v-model="projectDraft.number" placeholder="2412" />
       </Field>
-      <Field label="Name" hint="Optional." html-for="grid-project-name">
+      <Field
+        :label="t('common.name')"
+        :hint="`${t('common.optional')}.`"
+        html-for="grid-project-name"
+      >
         <TextInput id="grid-project-name" v-model="projectDraft.name" />
       </Field>
-      <Field label="Colour" html-for="grid-project-colour">
+      <Field :label="t('common.colour')" html-for="grid-project-colour">
         <ColourInput id="grid-project-colour" v-model="projectDraft.colour" />
       </Field>
       <p v-if="projectError" class="text-sm text-[var(--ui-danger)]" role="alert">
@@ -704,8 +708,12 @@ async function createProject(): Promise<void> {
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <Button variant="secondary" @click="projectDialogOpen = false">Cancel</Button>
-        <Button :disabled="creatingProject" @click="createProject">Create and pick</Button>
+        <Button variant="secondary" @click="projectDialogOpen = false">{{
+          t("common.cancel")
+        }}</Button>
+        <Button :disabled="creatingProject" @click="createProject">{{
+          t("grid.createAndPick")
+        }}</Button>
       </div>
     </template>
   </Dialog>

@@ -17,6 +17,7 @@ import {
 } from "@monoprojects/ui";
 
 import { useRowFeedback } from "../../composables/useRowFeedback";
+import { t } from "../../i18n";
 import { useDatabaseStore, type ProjectInput } from "../../stores/db";
 
 interface ProjectRow {
@@ -46,14 +47,16 @@ const sorted = computed(() =>
 
 const { feedback, report, attempt, armed, arm } = useRowFeedback();
 
+const fallbackNumber = computed(() => t("projects.fallbackNumber"));
+
 function numberProblem(row: ProjectRow): string {
   const number = row.number.trim();
 
-  if (!number) return "A project needs a number.";
+  if (!number) return t("projects.numberRequired");
 
   const clash = rows.value.find((other) => other.id !== row.id && other.number.trim() === number);
 
-  return clash ? `Project number ${number} is already used.` : "";
+  return clash ? t("projects.duplicate", { number }) : "";
 }
 
 function toInput(row: ProjectRow): ProjectInput {
@@ -73,13 +76,13 @@ async function save(row: ProjectRow) {
     return;
   }
 
-  await attempt(row.id, () => store.updateProject(row.id, toInput(row)));
+  await attempt(row.id, () => store.updateProject(row.id, toInput(row)), t("common.saved"));
 }
 
 async function remove(row: ProjectRow) {
   if (!arm(row.id)) return;
 
-  if (await attempt(row.id, () => store.deleteProject(row.id), "Deleted.")) {
+  if (await attempt(row.id, () => store.deleteProject(row.id), t("common.deleted"))) {
     rows.value = rows.value.filter((existing) => existing.id !== row.id);
   }
 }
@@ -91,9 +94,9 @@ const adding = ref(false);
 const draftProblem = computed(() => {
   const number = draft.number.trim();
 
-  if (!number) return "A project needs a number.";
+  if (!number) return t("projects.numberRequired");
   if (rows.value.some((row) => row.number.trim() === number)) {
-    return `Project number ${number} is already used.`;
+    return t("projects.duplicate", { number });
   }
 
   return "";
@@ -138,21 +141,21 @@ async function add() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <Card title="Projects">
+    <Card :title="t('projects.card')">
       <EmptyState
         v-if="rows.length === 0"
-        title="No projects"
-        description="A project is a number you type in the grid, an optional name, and a colour."
+        :title="t('projects.emptyTitle')"
+        :description="t('projects.emptyBody')"
       />
 
       <Table v-else>
         <thead>
           <tr>
-            <TableHeader>Number</TableHeader>
-            <TableHeader>Name</TableHeader>
-            <TableHeader>Colour</TableHeader>
-            <TableHeader>Active</TableHeader>
-            <TableHeader><span class="sr-only">Actions</span></TableHeader>
+            <TableHeader>{{ t("common.number") }}</TableHeader>
+            <TableHeader>{{ t("common.name") }}</TableHeader>
+            <TableHeader>{{ t("common.colour") }}</TableHeader>
+            <TableHeader>{{ t("common.active") }}</TableHeader>
+            <TableHeader><span class="sr-only">{{ t("common.actions") }}</span></TableHeader>
           </tr>
         </thead>
         <tbody>
@@ -162,7 +165,7 @@ async function add() {
                 <TextInput
                   v-model="row.number"
                   :invalid="Boolean(numberProblem(row))"
-                  :aria-label="`Number of project ${row.number || 'without number'}`"
+                  :aria-label="t('projects.numberAria', { number: row.number || fallbackNumber })"
                 />
                 <p
                   v-if="numberProblem(row)"
@@ -175,31 +178,31 @@ async function add() {
               <TableCell>
                 <TextInput
                   v-model="row.name"
-                  placeholder="Optional"
-                  :aria-label="`Name of project ${row.number || 'without number'}`"
+                  :placeholder="t('common.optional')"
+                  :aria-label="t('projects.nameAria', { number: row.number || fallbackNumber })"
                 />
               </TableCell>
               <TableCell>
                 <div class="min-w-44">
                   <ColourInput
                     v-model="row.colour"
-                    :aria-label="`Colour of project ${row.number || 'without number'}`"
+                    :aria-label="t('projects.colourAria', { number: row.number || fallbackNumber })"
                   />
                 </div>
               </TableCell>
               <TableCell>
                 <Checkbox
                   v-model="row.active"
-                  :label="`Active for project ${row.number || 'without number'}`"
+                  :label="t('projects.activeAria', { number: row.number || fallbackNumber })"
                 />
               </TableCell>
               <TableCell>
                 <div class="flex justify-end gap-1">
                   <Button size="sm" :disabled="Boolean(numberProblem(row))" @click="save(row)">
-                    Save
+                    {{ t("common.save") }}
                   </Button>
                   <Button size="sm" variant="danger" @click="remove(row)">
-                    {{ armed(row.id) ? "Confirm" : "Delete" }}
+                    {{ armed(row.id) ? t("common.confirm") : t("common.delete") }}
                   </Button>
                 </div>
               </TableCell>
@@ -216,20 +219,22 @@ async function add() {
         </tbody>
       </Table>
 
-      <p class="mt-3 text-xs text-[var(--ui-muted)]">
-        Sorted by number. A project a live entry uses cannot be deleted — deactivate it instead.
-      </p>
+      <p class="mt-3 text-xs text-[var(--ui-muted)]">{{ t("projects.deleteHint") }}</p>
     </Card>
 
-    <Card title="Add a project">
+    <Card :title="t('projects.addCard')">
       <div class="grid gap-4 sm:grid-cols-3">
-        <Field label="Number" required html-for="new-project-number">
+        <Field :label="t('common.number')" required html-for="new-project-number">
           <TextInput id="new-project-number" v-model="draft.number" placeholder="2412" />
         </Field>
-        <Field label="Name" hint="Optional." html-for="new-project-name">
+        <Field
+          :label="t('common.name')"
+          :hint="`${t('common.optional')}.`"
+          html-for="new-project-name"
+        >
           <TextInput id="new-project-name" v-model="draft.name" />
         </Field>
-        <Field label="Colour" html-for="new-project-colour">
+        <Field :label="t('common.colour')" html-for="new-project-colour">
           <ColourInput id="new-project-colour" v-model="draft.colour" />
         </Field>
       </div>
@@ -238,8 +243,8 @@ async function add() {
 
       <template #footer>
         <div class="flex items-center gap-3">
-          <Button :disabled="adding" @click="add">Add project</Button>
-          <Checkbox v-model="draft.active" label="Active" />
+          <Button :disabled="adding" @click="add">{{ t("projects.add") }}</Button>
+          <Checkbox v-model="draft.active" :label="t('common.active')" />
         </div>
       </template>
     </Card>

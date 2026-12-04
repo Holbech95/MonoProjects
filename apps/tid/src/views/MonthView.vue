@@ -16,7 +16,9 @@ import { RouterLink, useRoute } from "vue-router";
 
 import MonthGrid from "../components/month/MonthGrid.vue";
 import { useDaySession } from "../composables/useDaySession";
+import { t } from "../i18n";
 import { breakRuleOn } from "../lib/calc";
+import { formatMonth } from "../lib/format";
 import { gridDefaults } from "../lib/grid";
 import { useDatabaseStore } from "../stores/db";
 
@@ -35,15 +37,9 @@ const monthIsReal = computed(
     month.value <= 12,
 );
 
-const heading = computed(() => {
-  if (!monthIsReal.value) return "Unknown month";
-
-  return new Intl.DateTimeFormat("en-GB", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year.value, month.value - 1, 1)));
-});
+const heading = computed(() =>
+  monthIsReal.value ? formatMonth(year.value, month.value) : t("month.unknown"),
+);
 
 function monthLink(offset: number): string {
   const index = year.value * 12 + (month.value - 1) + offset;
@@ -68,7 +64,7 @@ const fillPreview = computed(() => {
 
   const span = spanMinutes(start, end);
 
-  if (span === 0) return "Give an end after the start.";
+  if (span === 0) return t("month.fillNeedsEnd");
 
   const rule = breakRuleOn(
     database.settings,
@@ -76,7 +72,7 @@ const fillPreview = computed(() => {
   );
   const breakMinutes = resolveBreakMinutes(rule, span, true);
 
-  return `${formatMinutes(span - breakMinutes)} a day after the break.`;
+  return t("month.fillPreview", { minutes: formatMinutes(span - breakMinutes) });
 });
 
 function fillWeekdays(): void {
@@ -87,7 +83,7 @@ function fillWeekdays(): void {
 
   if (!defaults.projectId) {
     fillTone.value = "danger";
-    fillMessage.value = "Add a project first — a work day needs one.";
+    fillMessage.value = t("month.fillNoProject");
     return;
   }
 
@@ -96,7 +92,7 @@ function fillWeekdays(): void {
 
   if (!start || !end) {
     fillTone.value = "danger";
-    fillMessage.value = "Give both a start and an end.";
+    fillMessage.value = t("month.fillBoth");
     return;
   }
 
@@ -104,7 +100,7 @@ function fillWeekdays(): void {
 
   if (span === 0) {
     fillTone.value = "danger";
-    fillMessage.value = "The end has to be after the start.";
+    fillMessage.value = t("month.fillEndAfter");
     return;
   }
 
@@ -147,12 +143,16 @@ function fillWeekdays(): void {
 
   session.editMany(`Fill ${changes.size} weekdays`, changes);
   fillTone.value = changes.size > 0 ? "success" : "danger";
+
+  if (changes.size === 0) {
+    fillMessage.value = kept > 0 ? t("month.fillNothing", { count: kept }) : t("month.fillEmpty");
+    return;
+  }
+
   fillMessage.value =
-    changes.size > 0
-      ? `Filled ${changes.size} weekday${changes.size === 1 ? "" : "s"}${kept > 0 ? `, left ${kept} with an entry alone` : ""}.`
-      : kept > 0
-        ? `Nothing to fill: all ${kept} weekdays already have an entry.`
-        : "No weekdays to fill in this month.";
+    kept > 0
+      ? t("month.fillDoneKept", { count: changes.size, kept })
+      : t("month.fillDone", { count: changes.size });
 }
 
 // ── undo / redo ────────────────────────────────────────────
@@ -208,36 +208,36 @@ watch(
           :to="monthLink(-1)"
           class="rounded-[var(--ui-radius)] px-2 py-1 text-sm font-medium text-[var(--ui-muted)] hover:bg-[var(--ui-bg)] hover:text-[var(--ui-fg)]"
         >
-          ← Previous
+          {{ t("month.previous") }}
         </RouterLink>
         <RouterLink
           :to="monthLink(1)"
           class="rounded-[var(--ui-radius)] px-2 py-1 text-sm font-medium text-[var(--ui-muted)] hover:bg-[var(--ui-bg)] hover:text-[var(--ui-fg)]"
         >
-          Next →
+          {{ t("month.next") }}
         </RouterLink>
       </div>
       <div class="ml-auto flex items-center gap-2">
         <span class="text-xs text-[var(--ui-muted)]">
-          {{ session.saving.value ? "Saving…" : "All changes saved" }}
+          {{ session.saving.value ? t("month.saving") : t("month.saved") }}
         </span>
         <Button
           size="sm"
           variant="secondary"
           :disabled="!session.canUndo.value"
-          title="Undo the last grid edit (Ctrl+Z)"
+          :title="t('month.undoTitle')"
           @click="session.undo()"
         >
-          Undo
+          {{ t("month.undo") }}
         </Button>
         <Button
           size="sm"
           variant="secondary"
           :disabled="!session.canRedo.value"
-          title="Redo (Ctrl+Shift+Z)"
+          :title="t('month.redoTitle')"
           @click="session.redo()"
         >
-          Redo
+          {{ t("month.redo") }}
         </Button>
       </div>
     </div>
@@ -246,14 +246,14 @@ watch(
       class="flex flex-wrap items-end gap-3 rounded-[var(--ui-radius)] border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2"
     >
       <div class="w-28">
-        <TimeInput v-model="fillStart" aria-label="Fill start" />
+        <TimeInput v-model="fillStart" :aria-label="t('month.fillStart')" />
       </div>
       <div class="w-28">
-        <TimeInput v-model="fillEnd" aria-label="Fill end" />
+        <TimeInput v-model="fillEnd" :aria-label="t('month.fillEnd')" />
       </div>
-      <Button size="sm" @click="fillWeekdays">Fill weekdays</Button>
+      <Button size="sm" @click="fillWeekdays">{{ t("month.fill") }}</Button>
       <span class="text-xs text-[var(--ui-muted)]">
-        {{ fillPreview }} Leaves days that already have an entry alone.
+        {{ fillPreview }} {{ t("month.fillHint") }}
       </span>
     </div>
 
@@ -261,10 +261,10 @@ watch(
     <Notice v-if="session.error.value" tone="danger" :message="session.error.value" />
 
     <p v-if="!monthIsReal" class="text-sm text-[var(--ui-danger)]">
-      That is not a month. Use <code>/month/2026/09</code>.
+      {{ t("month.invalid", { example: "/month/2026/09" }) }}
     </p>
 
-    <p v-else-if="!store.loaded" class="text-sm text-[var(--ui-muted)]">Loading the month…</p>
+    <p v-else-if="!store.loaded" class="text-sm text-[var(--ui-muted)]">{{ t("month.loading") }}</p>
 
     <p v-else-if="store.error" class="text-sm text-[var(--ui-danger)]">{{ store.error }}</p>
 

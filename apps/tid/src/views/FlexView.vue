@@ -16,6 +16,7 @@ import {
 import { computed, reactive } from "vue";
 
 import { useWriteStatus } from "../composables/useWriteStatus";
+import { t } from "../i18n";
 import { flexBalance, minutesToDays } from "../lib/calc";
 import { formatDate, formatDays, localToday } from "../lib/format";
 import { useDatabaseStore } from "../stores/db";
@@ -55,19 +56,19 @@ async function submit(): Promise<void> {
 
   if (!isISODate(date)) {
     tone.value = "danger";
-    message.value = "Use a real date as YYYY-MM-DD.";
+    message.value = t("flex.badDate");
     return;
   }
 
   if (minutes === null || minutes === 0) {
     tone.value = "danger";
-    message.value = "Enter a non-zero correction, e.g. 0:45 or -1:30.";
+    message.value = t("flex.badMinutes");
     return;
   }
 
   const saved = await run(
     () => store.createFlexAdjustment({ effectiveOn: date, minutes, reason: form.reason.trim() }),
-    `Correction of ${formatMinutes(minutes)} added.`,
+    t("flex.added", { minutes: formatMinutes(minutes) }),
   );
 
   if (saved) {
@@ -80,60 +81,67 @@ async function submit(): Promise<void> {
 <template>
   <section class="flex flex-col gap-6">
     <header>
-      <h1 class="text-2xl font-semibold tracking-tight">Flex corrections</h1>
-      <p class="mt-1 text-sm text-[var(--ui-muted)]">
-        A dated adjustment folds into the running balance from that day on; months before it keep
-        their number.
-      </p>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ t("flex.title") }}</h1>
+      <p class="mt-1 text-sm text-[var(--ui-muted)]">{{ t("flex.subtitle") }}</p>
     </header>
 
     <p v-if="store.error" class="text-sm text-[var(--ui-danger)]" role="alert">{{ store.error }}</p>
 
     <EmptyState
       v-else-if="!store.loaded"
-      title="Loading"
-      description="Reading the flex corrections."
+      :title="t('common.loading')"
+      :description="t('flex.loading')"
     />
 
     <template v-else-if="db">
-      <Card title="Running balance">
+      <Card :title="t('flex.running')">
         <p class="text-3xl font-semibold tabular-nums">{{ formatMinutes(balance) }}</p>
-        <p class="text-sm text-[var(--ui-muted)]">≈ {{ formatDays(balanceDays) }} days</p>
+        <p class="text-sm text-[var(--ui-muted)]">
+          {{ t("home.flexDays", { days: formatDays(balanceDays) }) }}
+        </p>
       </Card>
 
-      <Card title="Add a correction">
+      <Card :title="t('flex.addCard')">
         <form class="grid gap-4 sm:grid-cols-3" @submit.prevent="submit">
-          <Field label="Effective on" html-for="flex-date" hint="The day the change applies.">
+          <Field
+            :label="t('flex.effectiveOn')"
+            html-for="flex-date"
+            :hint="t('flex.effectiveHint')"
+          >
             <TextInput id="flex-date" v-model="form.effectiveOn" type="date" />
           </Field>
 
-          <Field label="Amount" html-for="flex-minutes" hint="Signed h:mm, e.g. 0:45 or -1:30.">
+          <Field :label="t('flex.amount')" :hint="t('flex.amountHint')" html-for="flex-minutes">
             <DurationInput id="flex-minutes" v-model="form.minutes" :min="-1440" :max="1440" />
           </Field>
 
-          <Field label="Reason" html-for="flex-reason">
-            <TextInput id="flex-reason" v-model="form.reason" placeholder="Shift swap, overtime…" />
+          <Field :label="t('common.reason')" html-for="flex-reason">
+            <TextInput
+              id="flex-reason"
+              v-model="form.reason"
+              :placeholder="t('flex.reasonPlaceholder')"
+            />
           </Field>
 
           <div class="flex items-center gap-3 sm:col-span-3">
-            <Button type="submit">Add correction</Button>
+            <Button type="submit">{{ t("flex.add") }}</Button>
             <Notice v-if="message" :tone="tone" :message="message" />
           </div>
         </form>
       </Card>
 
-      <Card title="Corrections">
+      <Card :title="t('flex.corrections')">
         <p v-if="rows.length === 0" class="text-sm text-[var(--ui-muted)]">
-          No corrections yet. The balance is worked minus norm until one is added.
+          {{ t("flex.empty") }}
         </p>
 
         <Table v-else>
           <thead>
             <TableRow>
-              <TableHeader>Effective</TableHeader>
-              <TableHeader numeric>Amount</TableHeader>
-              <TableHeader>Reason</TableHeader>
-              <TableHeader numeric>Balance then</TableHeader>
+              <TableHeader>{{ t("flex.effective") }}</TableHeader>
+              <TableHeader numeric>{{ t("flex.amount") }}</TableHeader>
+              <TableHeader>{{ t("common.reason") }}</TableHeader>
+              <TableHeader numeric>{{ t("flex.balanceThen") }}</TableHeader>
             </TableRow>
           </thead>
           <tbody>

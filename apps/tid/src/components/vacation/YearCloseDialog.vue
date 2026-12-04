@@ -3,6 +3,7 @@ import { formatMinutes, type VacationClosePreview } from "@monoprojects/tid-sche
 import { Button, Dialog, Field, Notice, TextInput } from "@monoprojects/ui";
 import { ref, watch } from "vue";
 
+import { t } from "../../i18n";
 import { formatDate, formatDays } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 
@@ -59,62 +60,59 @@ watch(
 <template>
   <Dialog
     v-model:open="open"
-    :title="`Close ${yearId}`"
-    description="Carries what the cap allows into the next vacation year and records everything else as forfeited. Nothing is deleted."
+    :title="t('close.year.title', { id: yearId })"
+    :description="t('close.description')"
   >
     <Notice v-if="error" tone="danger" :message="error" />
 
-    <p v-else-if="!preview" class="text-sm text-[var(--ui-muted)]">Reading the ledger…</p>
+    <p v-else-if="!preview" class="text-sm text-[var(--ui-muted)]">{{ t("close.reading") }}</p>
 
     <div v-else class="flex flex-col gap-3 text-sm">
-      <Notice
-        v-if="preview.alreadyClosed"
-        tone="warning"
-        message="This window is already closed. A second close is refused."
-      />
+      <Notice v-if="preview.alreadyClosed" tone="warning" :message="t('close.alreadyClosed')" />
 
       <dl class="grid grid-cols-2 gap-2">
-        <dt class="text-[var(--ui-muted)]">Expiring</dt>
+        <dt class="text-[var(--ui-muted)]">{{ t("close.expiring") }}</dt>
         <dd class="text-right tabular-nums">{{ formatDays(preview.expiringDays) }} d</dd>
 
-        <dt class="text-[var(--ui-muted)]">Statutory left</dt>
+        <dt class="text-[var(--ui-muted)]">{{ t("close.statutoryLeft") }}</dt>
         <dd class="text-right tabular-nums">{{ formatDays(preview.statutoryLeftoverDays) }} d</dd>
 
-        <dt class="text-[var(--ui-muted)]">Carried into {{ preview.next.id }}</dt>
+        <dt class="text-[var(--ui-muted)]">
+          {{ t("close.carriedInto", { id: preview.next.id }) }}
+        </dt>
         <dd class="text-right font-medium tabular-nums">
           {{ formatDays(preview.proposedCarriedDays) }} d
         </dd>
 
-        <dt class="text-[var(--ui-muted)]">Forfeited</dt>
+        <dt class="text-[var(--ui-muted)]">{{ t("close.forfeited") }}</dt>
         <dd class="text-right font-medium tabular-nums">
           {{ formatDays(preview.forfeitedDays) }} d
         </dd>
 
-        <dt class="text-[var(--ui-muted)]">Flex carried</dt>
+        <dt class="text-[var(--ui-muted)]">{{ t("close.flexCarried") }}</dt>
         <dd class="text-right font-medium tabular-nums">
           {{ formatMinutes(preview.flexBalanceMinutes) }}
         </dd>
       </dl>
 
       <p class="text-xs text-[var(--ui-muted)]">
-        The new lot expires on {{ formatDate(preview.next.expiresOn) }}. Forfeited covers special
-        and carried leftovers too: neither can follow you into the next window.
+        {{ t("close.footnote", { date: formatDate(preview.next.expiresOn) }) }}
       </p>
 
-      <Field label="Note" html-for="close-note" hint="Kept on the close record.">
-        <TextInput id="close-note" v-model="note" placeholder="Optional" />
+      <Field :label="t('common.note')" html-for="close-note" :hint="t('close.noteHint')">
+        <TextInput id="close-note" v-model="note" :placeholder="t('close.notePlaceholder')" />
       </Field>
     </div>
 
     <template #footer>
       <div class="flex justify-end gap-2">
-        <Button variant="secondary" @click="open = false">Cancel</Button>
+        <Button variant="secondary" @click="open = false">{{ t("common.cancel") }}</Button>
         <Button
           :disabled="busy || !preview || preview.alreadyClosed"
           :variant="preview?.alreadyClosed ? 'secondary' : 'primary'"
           @click="confirm"
         >
-          {{ busy ? "Closing…" : "Close the year" }}
+          {{ busy ? t("close.busy") : t("close.confirm") }}
         </Button>
       </div>
     </template>

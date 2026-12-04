@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 
 import { MAX_KM, type Office } from "@monoprojects/tid-schema";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@monoprojects/ui";
 
 import { useRowFeedback } from "../../composables/useRowFeedback";
+import { t } from "../../i18n";
 import { useDatabaseStore, type OfficeInput } from "../../stores/db";
 
 interface OfficeRow {
@@ -33,12 +34,12 @@ interface OfficeRow {
 const store = useDatabaseStore();
 const database = store.database!;
 
-const kindOptions = [
-  { value: "home", label: "Home" },
-  { value: "primary", label: "Primary" },
-  { value: "head", label: "Head office" },
-  { value: "secondary", label: "Secondary" },
-];
+const kindOptions = computed(() => [
+  { value: "home", label: t("offices.kind.home") },
+  { value: "primary", label: t("offices.kind.primary") },
+  { value: "head", label: t("offices.kind.head") },
+  { value: "secondary", label: t("offices.kind.secondary") },
+]);
 
 const rows = ref<OfficeRow[]>(
   database.offices.map((office) => ({
@@ -53,6 +54,8 @@ const rows = ref<OfficeRow[]>(
 
 const { feedback, report, attempt, armed, arm } = useRowFeedback();
 
+const fallbackName = computed(() => t("offices.fallbackName"));
+
 function toInput(row: OfficeRow): OfficeInput {
   return {
     name: row.name.trim(),
@@ -65,17 +68,17 @@ function toInput(row: OfficeRow): OfficeInput {
 
 async function save(row: OfficeRow) {
   if (!row.name.trim()) {
-    report(row.id, "danger", "An office needs a name.");
+    report(row.id, "danger", t("offices.nameRequired"));
     return;
   }
 
-  await attempt(row.id, () => store.updateOffice(row.id, toInput(row)));
+  await attempt(row.id, () => store.updateOffice(row.id, toInput(row)), t("common.saved"));
 }
 
 async function remove(row: OfficeRow) {
   if (!arm(row.id)) return;
 
-  if (await attempt(row.id, () => store.deleteOffice(row.id), "Deleted.")) {
+  if (await attempt(row.id, () => store.deleteOffice(row.id), t("common.deleted"))) {
     rows.value = rows.value.filter((existing) => existing.id !== row.id);
   }
 }
@@ -92,7 +95,7 @@ const adding = ref(false);
 
 async function add() {
   if (!draft.name.trim()) {
-    addError.value = "An office needs a name.";
+    addError.value = t("offices.nameRequired");
     return;
   }
 
@@ -126,35 +129,38 @@ async function add() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <Card title="Offices">
+    <Card :title="t('offices.card')">
       <EmptyState
         v-if="rows.length === 0"
-        title="No offices"
-        description="Add the places you work — home, the primary office, a client site."
+        :title="t('offices.emptyTitle')"
+        :description="t('offices.emptyBody')"
       />
 
       <Table v-else>
         <thead>
           <tr>
-            <TableHeader>Name</TableHeader>
-            <TableHeader>Kind</TableHeader>
-            <TableHeader numeric>Distance (km)</TableHeader>
-            <TableHeader>Travel relevant</TableHeader>
-            <TableHeader>Active</TableHeader>
-            <TableHeader><span class="sr-only">Actions</span></TableHeader>
+            <TableHeader>{{ t("common.name") }}</TableHeader>
+            <TableHeader>{{ t("offices.kind") }}</TableHeader>
+            <TableHeader numeric>{{ t("offices.distance") }}</TableHeader>
+            <TableHeader>{{ t("offices.travelRelevant") }}</TableHeader>
+            <TableHeader>{{ t("common.active") }}</TableHeader>
+            <TableHeader><span class="sr-only">{{ t("common.actions") }}</span></TableHeader>
           </tr>
         </thead>
         <tbody>
           <template v-for="row in rows" :key="row.id">
             <TableRow>
               <TableCell>
-                <TextInput v-model="row.name" :aria-label="`Name of ${row.name || 'office'}`" />
+                <TextInput
+                  v-model="row.name"
+                  :aria-label="t('offices.nameAria', { name: row.name || fallbackName })"
+                />
               </TableCell>
               <TableCell>
                 <Select
                   v-model="row.kind"
                   :options="kindOptions"
-                  :aria-label="`Kind of ${row.name || 'office'}`"
+                  :aria-label="t('offices.kindAria', { name: row.name || fallbackName })"
                 />
               </TableCell>
               <TableCell numeric>
@@ -163,23 +169,26 @@ async function add() {
                   :min="0"
                   :max="MAX_KM"
                   :step="0.5"
-                  :aria-label="`Distance from home for ${row.name || 'office'}`"
+                  :aria-label="t('offices.distanceAria', { name: row.name || fallbackName })"
                 />
               </TableCell>
               <TableCell>
                 <Checkbox
                   v-model="row.travelRelevant"
-                  :label="`Travel relevant for ${row.name || 'office'}`"
+                  :label="t('offices.travelAria', { name: row.name || fallbackName })"
                 />
               </TableCell>
               <TableCell>
-                <Checkbox v-model="row.active" :label="`Active for ${row.name || 'office'}`" />
+                <Checkbox
+                  v-model="row.active"
+                  :label="t('offices.activeAria', { name: row.name || fallbackName })"
+                />
               </TableCell>
               <TableCell>
                 <div class="flex justify-end gap-1">
-                  <Button size="sm" @click="save(row)">Save</Button>
+                  <Button size="sm" @click="save(row)">{{ t("common.save") }}</Button>
                   <Button size="sm" variant="danger" @click="remove(row)">
-                    {{ armed(row.id) ? "Confirm" : "Delete" }}
+                    {{ armed(row.id) ? t("common.confirm") : t("common.delete") }}
                   </Button>
                 </div>
               </TableCell>
@@ -196,23 +205,24 @@ async function add() {
         </tbody>
       </Table>
 
-      <p class="mt-3 text-xs text-[var(--ui-muted)]">
-        Deleting an office that live entries use is refused — deactivate it instead. The head office
-        is the travel-relevant one by convention.
-      </p>
+      <p class="mt-3 text-xs text-[var(--ui-muted)]">{{ t("offices.deleteHint") }}</p>
     </Card>
 
-    <Card title="Add an office">
+    <Card :title="t('offices.addCard')">
       <div class="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" required html-for="new-office-name">
-          <TextInput id="new-office-name" v-model="draft.name" placeholder="Client site" />
+        <Field :label="t('common.name')" required html-for="new-office-name">
+          <TextInput
+            id="new-office-name"
+            v-model="draft.name"
+            :placeholder="t('offices.namePlaceholder')"
+          />
         </Field>
-        <Field label="Kind" html-for="new-office-kind">
+        <Field :label="t('offices.kind')" html-for="new-office-kind">
           <Select id="new-office-kind" v-model="draft.kind" :options="kindOptions" />
         </Field>
         <Field
-          label="Distance from home (km)"
-          hint="Prices km on drove trips."
+          :label="t('offices.distance')"
+          :hint="t('offices.distanceHint')"
           html-for="new-office-distance"
         >
           <NumberInput
@@ -224,15 +234,15 @@ async function add() {
           />
         </Field>
         <div class="flex items-end gap-6">
-          <Checkbox v-model="draft.travelRelevant" label="Travel relevant" />
-          <Checkbox v-model="draft.active" label="Active" />
+          <Checkbox v-model="draft.travelRelevant" :label="t('offices.travelRelevant')" />
+          <Checkbox v-model="draft.active" :label="t('common.active')" />
         </div>
       </div>
 
       <Notice v-if="addError" tone="danger" :message="addError" class="mt-3" />
 
       <template #footer>
-        <Button :disabled="adding" @click="add">Add office</Button>
+        <Button :disabled="adding" @click="add">{{ t("offices.add") }}</Button>
       </template>
     </Card>
   </div>

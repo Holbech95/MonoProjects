@@ -12,6 +12,7 @@ import {
 } from "@monoprojects/ui";
 import { computed, ref } from "vue";
 
+import { t, type MessageKey } from "../../i18n";
 import { vacationStatus } from "../../lib/calc";
 import { formatDate, formatDays, localDateOf, localToday } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
@@ -49,7 +50,7 @@ const closeRecord = computed(
       <template #header>
         <div class="flex flex-wrap items-center gap-2">
           <Badge :tone="active.closedAt === null ? 'accent' : 'neutral'">
-            {{ active.closedAt === null ? "Open" : "Closed" }}
+            {{ active.closedAt === null ? t("home.open") : t("home.closed") }}
           </Badge>
           <span class="text-xs text-[var(--ui-muted)]">
             {{ formatDate(active.startsOn) }} – {{ formatDate(active.expiresOn) }}
@@ -61,27 +62,35 @@ const closeRecord = computed(
             :disabled="active.closedAt !== null"
             @click="closeOpen = true"
           >
-            {{ active.closedAt === null ? `Close ${active.id}` : "Year closed" }}
+            {{
+              active.closedAt === null
+                ? t("panel.closeYear", { id: active.id })
+                : t("home.yearClosed")
+            }}
           </Button>
         </div>
       </template>
 
       <dl class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
         <div>
-          <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">Earned</dt>
+          <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
+            {{ t("panel.earned") }}
+          </dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">
             {{ formatDays(status.earnedDays) }} d
           </dd>
         </div>
         <div>
-          <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">Used</dt>
+          <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
+            {{ t("panel.used") }}
+          </dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">
             {{ formatDays(status.usedDays) }} d
           </dd>
         </div>
         <div>
           <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-            Scheduled
+            {{ t("panel.scheduled") }}
           </dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">
             {{ formatDays(status.scheduledDays) }} d
@@ -89,7 +98,7 @@ const closeRecord = computed(
         </div>
         <div>
           <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-            Remaining
+            {{ t("panel.remaining") }}
           </dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">
             {{ formatDays(status.remainingDays) }} d
@@ -101,21 +110,28 @@ const closeRecord = computed(
         v-if="closeRecord"
         class="mt-4"
         tone="neutral"
-        :message="`Closed ${formatDate(localDateOf(closeRecord.closedAt))} — carried ${formatDays(closeRecord.carriedDays)} d, forfeited ${formatDays(closeRecord.forfeitedDays)} d, flex ${formatMinutes(closeRecord.flexCarriedMinutes)}.`"
+        :message="
+          t('panel.closedNote', {
+            date: formatDate(localDateOf(closeRecord.closedAt)),
+            carried: formatDays(closeRecord.carriedDays),
+            forfeited: formatDays(closeRecord.forfeitedDays),
+            flex: formatMinutes(closeRecord.flexCarriedMinutes),
+          })
+        "
       />
     </Card>
 
-    <Card title="Lots">
+    <Card :title="t('panel.lots')">
       <Table>
         <thead>
           <TableRow>
-            <TableHeader>Lot</TableHeader>
-            <TableHeader>Kind</TableHeader>
-            <TableHeader numeric>Granted</TableHeader>
-            <TableHeader numeric>Used</TableHeader>
-            <TableHeader numeric>Scheduled</TableHeader>
-            <TableHeader numeric>Remaining</TableHeader>
-            <TableHeader>Expires</TableHeader>
+            <TableHeader>{{ t("vacation.lot") }}</TableHeader>
+            <TableHeader>{{ t("panel.kind") }}</TableHeader>
+            <TableHeader numeric>{{ t("panel.granted") }}</TableHeader>
+            <TableHeader numeric>{{ t("panel.used") }}</TableHeader>
+            <TableHeader numeric>{{ t("panel.scheduled") }}</TableHeader>
+            <TableHeader numeric>{{ t("panel.remaining") }}</TableHeader>
+            <TableHeader>{{ t("panel.expires") }}</TableHeader>
           </TableRow>
         </thead>
         <tbody>
@@ -123,7 +139,7 @@ const closeRecord = computed(
             <TableCell>{{ row.lot.label }}</TableCell>
             <TableCell>
               <Badge :tone="row.lot.kind === 'special' ? 'accent' : 'neutral'">
-                {{ row.lot.kind }}
+                {{ t(`lotKind.${row.lot.kind}` as MessageKey) }}
               </Badge>
             </TableCell>
             <TableCell numeric>{{ formatDays(row.lot.grantedDays) }}</TableCell>
@@ -134,17 +150,17 @@ const closeRecord = computed(
               <span :class="row.expired || row.closed ? 'text-[var(--ui-muted)]' : ''">
                 {{ formatDate(row.lot.expiresOn) }}
               </span>
-              <Badge v-if="row.closed" tone="neutral">closed</Badge>
-              <Badge v-else-if="row.expired" tone="neutral">expired</Badge>
+              <Badge v-if="row.closed" tone="neutral">{{ t("panel.closed") }}</Badge>
+              <Badge v-else-if="row.expired" tone="neutral">{{ t("panel.expired") }}</Badge>
             </TableCell>
           </TableRow>
         </tbody>
       </Table>
     </Card>
 
-    <Card title="At risk">
+    <Card :title="t('panel.atRisk')">
       <p v-if="status.atRisk.length === 0" class="text-sm text-[var(--ui-muted)]">
-        Nothing is expiring with days left on it.
+        {{ t("panel.nothingAtRisk") }}
       </p>
 
       <ul v-else class="flex flex-col divide-y divide-[var(--ui-border)]">
@@ -154,13 +170,26 @@ const closeRecord = computed(
           class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0"
         >
           <span>
-            <span class="font-medium">{{ formatDays(row.remainingDays) }} d</span>
-            of {{ row.lot.label }}
-            {{ row.expired ? "expired" : "expire" }}
-            {{ formatDate(row.lot.expiresOn) }}
+            {{
+              row.expired
+                ? t("panel.expiredOn", {
+                    remaining: formatDays(row.remainingDays),
+                    lot: row.lot.label,
+                    date: formatDate(row.lot.expiresOn),
+                  })
+                : t("panel.expiring", {
+                    remaining: formatDays(row.remainingDays),
+                    lot: row.lot.label,
+                    date: formatDate(row.lot.expiresOn),
+                  })
+            }}
           </span>
           <Badge :tone="row.expired ? 'danger' : 'warning'">
-            {{ row.expired ? "Expired" : `${row.expiresInDays} days` }}
+            {{
+              row.expired
+                ? t("panel.expiredBadge")
+                : t("panel.daysLeft", { count: row.expiresInDays ?? 0 })
+            }}
           </Badge>
         </li>
       </ul>

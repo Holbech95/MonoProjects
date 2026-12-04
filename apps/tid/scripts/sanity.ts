@@ -27,7 +27,8 @@ import {
   vacationStatus,
   vacationWindowSummary,
 } from "../src/lib/calc.ts";
-import { formatDays, localToday } from "../src/lib/format.ts";
+import { formatDays } from "../src/lib/days.ts";
+import { localToday } from "../src/lib/today.ts";
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(name);

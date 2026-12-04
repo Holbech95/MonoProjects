@@ -9,6 +9,7 @@ import type {
 import { Badge, Button, Dialog, EmptyState } from "@monoprojects/ui";
 import { onMounted, ref } from "vue";
 
+import { localeTag, t, tKind, type MessageKey } from "../../i18n";
 import { toEntryInput } from "../../lib/grid";
 import { ApiFailure, useDatabaseStore } from "../../stores/db";
 
@@ -42,26 +43,25 @@ onMounted(async () => {
 
 function describe(record: ChangeRecord): string {
   const subject = ((record.after ?? record.before) as Partial<Entry> | null) ?? null;
-  if (!subject) return "Entry";
+  if (!subject) return t("history.entry");
 
   if (subject.kind === "work") {
-    const count = subject.segments?.length ?? 0;
-    return count === 1 ? "Work day, 1 segment" : `Work day, ${count} segments`;
+    return t("history.workDay", { count: subject.segments?.length ?? 0 });
   }
 
-  const labels: Record<string, string> = {
-    vacation: "Vacation",
-    special_leave: "Special leave",
-    sick: "Sick",
-    flex_off: "Flex off",
-  };
-
   const absence = subject as Partial<AbsenceEntry>;
-  return `${labels[absence.kind ?? ""] ?? absence.kind} (${absence.fraction ?? 1} of the day)`;
+  return t("history.ofDay", {
+    kind: tKind(String(absence.kind ?? "")),
+    fraction: absence.fraction ?? 1,
+  });
+}
+
+function actionLabel(action: ChangeRecord["action"]): string {
+  return t(`history.action.${action}` as MessageKey);
 }
 
 function stamp(at: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(localeTag(), {
     dateStyle: "short",
     timeStyle: "medium",
   }).format(new Date(at));
@@ -99,19 +99,20 @@ async function restore(record: ChangeRecord): Promise<void> {
 <template>
   <Dialog
     :open="true"
-    :title="`History of ${date}`"
-    description="Every change the log kept for this day. Restoring writes the day back."
+    :title="t('history.title', { date })"
+    :description="t('history.description')"
+    :close-label="t('common.close')"
     @update:open="(open: boolean) => !open && emit('close')"
   >
     <div class="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
       <p v-if="error" class="text-sm text-[var(--ui-danger)]" role="alert">{{ error }}</p>
 
-      <p v-if="loading" class="text-sm text-[var(--ui-muted)]">Reading the change log…</p>
+      <p v-if="loading" class="text-sm text-[var(--ui-muted)]">{{ t("history.loading") }}</p>
 
       <EmptyState
         v-else-if="records.length === 0"
-        title="No changes yet"
-        description="The log is written by the server on every save, so a day that was never edited has nothing to show."
+        :title="t('history.emptyTitle')"
+        :description="t('history.emptyBody')"
       />
 
       <div
@@ -130,14 +131,14 @@ async function restore(record: ChangeRecord): Promise<void> {
                     : 'neutral'
               "
             >
-              {{ record.action }}
+              {{ actionLabel(record.action) }}
             </Badge>
             <span class="truncate">{{ describe(record) }}</span>
           </span>
           <span class="text-xs text-[var(--ui-muted)]">{{ stamp(record.at) }}</span>
         </div>
         <Button size="sm" variant="secondary" @click="restore(record)">
-          {{ record.action === "create" ? "Undo create" : "Restore" }}
+          {{ record.action === "create" ? t("history.undoCreate") : t("history.restore") }}
         </Button>
       </div>
     </div>
