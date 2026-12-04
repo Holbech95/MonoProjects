@@ -658,10 +658,7 @@ export function tripOn(db: Database, date: ISODate): TripDay | null {
   return day.travelled ? { ...day, date } : null;
 }
 
-/**
- * Every trip in a month, one entry per date — the SKAT page and the km table
- * both read this, so a day with two segments at the head office is one row.
- */
+/** Every trip in a month, one entry per date — a day split in two is still one. */
 export function tripsForMonth(db: Database, year: number, month: number): TripDay[] {
   const { first, last } = monthBounds(year, month);
   const trips: TripDay[] = [];
@@ -674,6 +671,11 @@ export function tripsForMonth(db: Database, year: number, month: number): TripDa
   return trips;
 }
 
+/** The twelve months of a year, scanned once for every figure that needs them. */
+function tripsOfYear(db: Database, year: number): TripDay[][] {
+  return Array.from({ length: 12 }, (_, index) => tripsForMonth(db, year, index + 1));
+}
+
 export interface KmOfficeRow {
   officeId: string;
   officeName: string;
@@ -684,7 +686,7 @@ export interface KmOfficeRow {
 
 export interface KmTotals {
   year: number;
-  /** One row per office that had a driven trip this year, by name. */
+  /** One row per office driven to this year, by name — a 0 announces a missing distance. */
   offices: KmOfficeRow[];
   /** Twelve monthly totals, index 0 = January. */
   months: number[];
@@ -696,11 +698,11 @@ export function kmTotals(db: Database, year: number): KmTotals {
   const rows = new Map<string, KmOfficeRow>();
   const months = Array.from({ length: 12 }, () => 0);
 
-  for (let month = 1; month <= 12; month += 1) {
-    for (const trip of tripsForMonth(db, year, month)) {
+  for (const [index, trips] of tripsOfYear(db, year).entries()) {
+    for (const trip of trips) {
       for (const segment of trip.segments) {
-        // A driven trip with 0 km adds nothing; the row still exists, but an
-        // office that only ever drove 0 km is not shown as a table row.
+        // A lift or a bike is not a driven trip; a driven trip with no distance
+        // configured still opens its office's row, at 0, so the gap is visible.
         if (!segment.drove) continue;
 
         const row = rows.get(segment.officeId) ?? {
@@ -710,9 +712,9 @@ export function kmTotals(db: Database, year: number): KmTotals {
           total: 0,
         };
 
-        row.months[month - 1] = (row.months[month - 1] ?? 0) + segment.km;
+        row.months[index] = (row.months[index] ?? 0) + segment.km;
         row.total += segment.km;
-        months[month - 1] = (months[month - 1] ?? 0) + segment.km;
+        months[index] = (months[index] ?? 0) + segment.km;
         rows.set(segment.officeId, row);
       }
     }
@@ -729,51 +731,31 @@ export interface SkatMonthRow {
   year: number;
   month: number;
   /** Days at a travel-relevant office where nothing was driven — the SKAT day. */
-  days: number;
-  /** Days with any travel-relevant segment. */
-  trips: number;
-  km: number;
+  notDriven: number;
 }
 
 export interface SkatYear {
   year: number;
   months: SkatMonthRow[];
-  days: number;
-  trips: number;
-  km: number;
+  notDriven: number;
 }
 
 /**
  * The befordring answer for a calendar year: how many days each month had a
- * travel-relevant office with no driving, beside the km actually driven.
+ * travel-relevant office with no driving.
  */
 export function skatYear(db: Database, year: number): SkatYear {
-  const months: SkatMonthRow[] = [];
-
-  for (let month = 1; month <= 12; month += 1) {
-    const trips = tripsForMonth(db, year, month);
-
-    months.push({
-      year,
-      month,
-      days: trips.filter((trip) => trip.notDriven).length,
-      trips: trips.length,
-      km: trips.reduce((total, trip) => total + trip.km, 0),
-    });
-  }
+  const months = tripsOfYear(db, year).map<SkatMonthRow>((trips, index) => ({
+    year,
+    month: index + 1,
+    notDriven: trips.filter((trip) => trip.notDriven).length,
+  }));
 
   return {
     year,
     months,
-    days: months.reduce((total, row) => total + row.days, 0),
-    trips: months.reduce((total, row) => total + row.trips, 0),
-    km: months.reduce((total, row) => total + row.km, 0),
+    notDriven: months.reduce((total, row) => total + row.notDriven, 0),
   };
-}
-
-/** Rule 10: days at a travel-relevant office that were not driven — the SKAT day. */
-export function headOfficeDays(db: Database, year: number): number {
-  return skatYear(db, year).days;
 }
 
 // ── year view ──────────────────────────────────────────────

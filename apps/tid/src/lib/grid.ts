@@ -6,7 +6,7 @@ import {
   type Database,
   clockToMinutes,
   daySpanMinutes,
-  drivenKm,
+  MAX_KM,
   type Entry,
   type EntryInput,
   type ISODate,
@@ -16,6 +16,7 @@ import {
   resolveBreakMinutes,
   segmentMinutes,
   spanMinutes,
+  storedKm,
   type Transport,
   workEntryWorkedMinutes,
   type WorkEntryInput,
@@ -361,30 +362,24 @@ export function writeCell(
     case "task":
       return withSegment(current, segment, { taskTypeId: value === null ? null : String(value) });
     case "office": {
-      const office = context.offices.find((row) => row.id === String(value ?? ""));
-      const row = current.segments[Math.min(segment, current.segments.length - 1)]!;
+      const office = officeOf({ officeId: String(value ?? "") }, context.offices);
+      const row = segmentOf(current, segment);
       // A place change re-answers how you got there: an unflagged office has no
-      // transport and no km, and a newly chosen flagged office starts from the
-      // transport the row already had (a split day keeps its mode).
+      // transport, and any km override belonged to the old place.
       const transport: Transport = office?.travelRelevant ? row.transport : "none";
 
       return withSegment(current, segment, {
         officeId: String(value ?? ""),
         transport,
-        // The distance belongs to the place, so a move refills from the new
-        // office rather than keeping the old office's number.
-        km: drivenKm(office, { transport, km: null }),
+        km: null,
       });
     }
     case "transport": {
-      const row = current.segments[Math.min(segment, current.segments.length - 1)]!;
       const transport = (value ?? "none") as Transport;
-      const office = context.offices.find((item) => item.id === row.officeId);
 
-      return withSegment(current, segment, {
-        transport,
-        km: drivenKm(office, { transport, km: row.km }),
-      });
+      // A mode change drops the override: `drove` lets the office's distance
+      // price the day, and any other mode has no km at all (rule 10).
+      return withSegment(current, segment, { transport, km: null });
     }
     case "note":
       return { ...current, note: String(value ?? "") };
@@ -395,10 +390,10 @@ export function writeCell(
 
 /**
  * The km override on one segment. It is not a table column: the transport cell
- * carries it, so it is written through this rather than `writeCell` — and
- * settled through the same `drivenKm` rule the server applies, so a value typed
- * outside a priced trip cannot linger as an override the next save would drop.
- * An emptied field falls back to the office's distance.
+ * carries it, so it is written through this rather than `writeCell`. Only the
+ * chosen number is stored (`storedKm`); clearing the field stores null, which
+ * lets the office's distance price the day — and keeps following that distance
+ * if it is corrected later. The server settles it the same way on save.
  */
 export function withKm(
   entry: WorkEntryInput,
@@ -408,10 +403,10 @@ export function withKm(
 ): WorkEntryInput {
   const segment = segmentOf(entry, index);
   const km =
-    value === null || !Number.isFinite(value) ? null : Math.min(10_000, Math.max(0, value));
+    value === null || !Number.isFinite(value) ? null : Math.min(MAX_KM, Math.max(0, value));
 
   return withSegment(entry, index, {
-    km: drivenKm(officeOf(segment, offices), { transport: segment.transport, km }),
+    km: storedKm(officeOf(segment, offices), { transport: segment.transport, km }),
   });
 }
 

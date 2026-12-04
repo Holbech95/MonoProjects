@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createEmptyDatabase } from "./defaults.ts";
-import { drivenKm, segmentKm, travelDay } from "./travel.ts";
+import { drivenKm, storedKm, travelDay } from "./travel.ts";
 import type { Office, WorkSegment } from "./types.ts";
 
 const database = createEmptyDatabase(new Date("2026-01-01T00:00:00.000Z"));
@@ -53,26 +53,22 @@ describe("drivenKm", () => {
   });
 });
 
-describe("segmentKm", () => {
-  it("pays the office distance for a driven trip to a flagged office", () => {
-    expect(segmentKm(head, { transport: "drove", km: null })).toBe(46);
+describe("storedKm", () => {
+  it("keeps a typed override, including 0", () => {
+    expect(storedKm(head, { transport: "drove", km: 12.5 })).toBe(12.5);
+    expect(storedKm(head, { transport: "drove", km: 0 })).toBe(0);
   });
 
-  it("lets the segment's own km win, including 0", () => {
-    expect(segmentKm(head, { transport: "drove", km: 12.5 })).toBe(12.5);
-    expect(segmentKm(head, { transport: "drove", km: 0 })).toBe(0);
+  it("stores nothing when the trip has no override, so the office distance stays live", () => {
+    // Storing the resolved 46 here would turn every save into an override, and a
+    // corrected office distance would never reach these days.
+    expect(storedKm(head, { transport: "drove", km: null })).toBeNull();
   });
 
-  it("pays nothing for an unflagged office, driven or not", () => {
-    const drove = segment({ officeId: primary.id, transport: "drove", km: 9 });
-
-    expect(segmentKm(primary, drove)).toBe(0);
-    expect(segmentKm(undefined, drove)).toBe(0);
-  });
-
-  it("pays nothing for a trip that was not driven", () => {
-    expect(segmentKm(head, { transport: "colleague", km: 20 })).toBe(0);
-    expect(segmentKm(head, { transport: "bike", km: null })).toBe(0);
+  it("stores nothing for an unflagged office or a trip that was not driven", () => {
+    expect(storedKm(primary, { transport: "drove", km: 9 })).toBeNull();
+    expect(storedKm(undefined, { transport: "drove", km: 9 })).toBeNull();
+    expect(storedKm(head, { transport: "bike", km: 20 })).toBeNull();
   });
 });
 

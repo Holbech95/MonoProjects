@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { drivenKm, type Office, type Transport, type WorkSegment } from "@monoprojects/tid-schema";
+import {
+  drivenKm,
+  MAX_KM,
+  type Office,
+  type Transport,
+  type WorkSegment,
+} from "@monoprojects/tid-schema";
 import { NumberInput, Select } from "@monoprojects/ui";
 import { computed } from "vue";
 
 /**
  * The transport cell of a work row, rule 10 in one place: the mode selector is
  * revealed only at an office flagged for SKAT — an unflagged office is not a
- * trip — and a driven one gets the km beside it, filled from the office's
- * distance and editable per segment.
+ * trip — and a driven one gets the km beside it, showing the office's distance
+ * and editable per segment.
  *
- * App-local on purpose: it knows `WorkSegment` and the transport vocabulary, so
- * it is a domain composition (spec §5), not a package primitive.
+ * App-local by spec §5's split test: it carries a `WorkSegment` and an `Office`,
+ * and a component with a `tid` domain type stays in the app even when it has no
+ * store (the package takes domain-free props).
  */
 const props = defineProps<{
   segment: Pick<WorkSegment, "officeId" | "transport" | "km"> | null;
@@ -20,7 +27,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  transport: [transport: string];
+  transport: [transport: Transport];
   km: [km: number | null];
 }>();
 
@@ -32,6 +39,11 @@ const TRANSPORT_OPTIONS: { value: Transport; label: string }[] = [
   { value: "public", label: "Transit" },
   { value: "walk", label: "Walk" },
 ];
+
+/** Reka refuses `""`, so a cleared Select means "none". */
+function pickTransport(value: string | null): void {
+  emit("transport", (value ?? "none") as Transport);
+}
 
 const office = computed(() => props.offices.find((row) => row.id === props.segment?.officeId));
 
@@ -53,7 +65,7 @@ const km = computed(() => (props.segment ? drivenKm(office.value, props.segment)
           :options="TRANSPORT_OPTIONS"
           :model-value="segment?.transport ?? 'none'"
           :aria-label="label"
-          @update:model-value="emit('transport', $event ?? 'none')"
+          @update:model-value="pickTransport"
         />
       </div>
       <div v-if="drove" class="w-16 shrink-0">
@@ -61,7 +73,7 @@ const km = computed(() => (props.segment ? drivenKm(office.value, props.segment)
           dense
           :model-value="km"
           :min="0"
-          :max="10000"
+          :max="MAX_KM"
           :step="0.1"
           placeholder="km"
           :aria-label="`${label} — km`"

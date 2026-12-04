@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_KM } from "./travel.ts";
 import type { Database } from "./types.ts";
 
 /**
@@ -69,7 +70,7 @@ export const workSegmentSchema = z.object({
   minutes: minutesSchema.nullable(),
   // A distance, not a clock: fractional and optional. `default` lets a file
   // written before rule 10 existed still load; the next write fills it in.
-  km: z.number().min(0).max(10_000).nullable().default(null),
+  km: z.number().min(0).max(MAX_KM).nullable().default(null),
   projectId: z.string(),
   taskTypeId: z.string().nullable(),
 });

@@ -4,11 +4,15 @@ import type { Office, Transport, WorkSegment } from "./types.ts";
  * Spec §4 rule 10 as pure functions: a trip is a segment at a `travelRelevant`
  * office, and a driven trip costs km.
  *
- * The office says whether the trip belongs to SKAT and what it is worth by
- * default; the segment's own `km` is an override for the days you took another
- * route. A day that touches a travel-relevant office counts as a head-office
- * day only when nothing on it was driven.
+ * Two numbers, deliberately kept apart: `storedKm` is the override worth saving
+ * on the segment (what a person typed), and `drivenKm` is what rule 10 costs the
+ * day — the override, else the office's distance. Storing the resolved distance
+ * would turn every save into an override, so changing an office's distance would
+ * leave its recorded days at the old number.
  */
+
+/** A distance, not a clock: km is fractional, and this is the ceiling everywhere. */
+export const MAX_KM = 10_000;
 
 /** One travel-relevant segment, named and priced. */
 export interface TravelSegment {
@@ -36,31 +40,39 @@ export interface TravelDay {
   notDriven: boolean;
 }
 
+/** A driven segment at a travel-relevant office — the only thing that carries km. */
+function pricedTrip(
+  office: Office | undefined | null,
+  segment: Pick<WorkSegment, "transport">,
+): boolean {
+  return office?.travelRelevant === true && segment.transport === "drove";
+}
+
 /**
- * The km a segment is recorded with, or null when it is not a driven trip to a
- * flagged office. Null also covers an office with no distance configured: the
- * record then holds no override, so a distance filled in later applies to the
- * day instead of a stored 0 freezing it.
+ * The override a save should keep: whatever the segment's own `km` says, and
+ * nothing for a segment that is not a priced trip. Null here means "no
+ * override", so rule 10 keeps reading the office's distance — a distance entered
+ * or corrected later then applies to these days too.
+ */
+export function storedKm(
+  office: Office | undefined | null,
+  segment: Pick<WorkSegment, "transport" | "km">,
+): number | null {
+  return pricedTrip(office, segment) ? segment.km : null;
+}
+
+/**
+ * The km rule 10 charges for a segment: its override, else the office's
+ * distance; null when the segment is not a driven trip to a flagged office, and
+ * null too when the office has no distance yet.
  */
 export function drivenKm(
   office: Office | undefined | null,
   segment: Pick<WorkSegment, "transport" | "km">,
 ): number | null {
-  if (!office?.travelRelevant || segment.transport !== "drove") return null;
+  if (!office || !pricedTrip(office, segment)) return null;
 
   return segment.km ?? office.distanceFromHomeKm;
-}
-
-/**
- * Rule 10's number for one segment: the driven km, and 0 for anything that is
- * not a priced trip. A segment's own `km` wins when it has one (0 km is a real
- * override, not a missing value).
- */
-export function segmentKm(
-  office: Office | undefined | null,
-  segment: Pick<WorkSegment, "transport" | "km">,
-): number {
-  return drivenKm(office, segment) ?? 0;
 }
 
 /** Rule 10 for one day's segments. */
@@ -78,7 +90,7 @@ export function travelDay(segments: readonly WorkSegment[], offices: readonly Of
       officeName: office.name,
       transport: segment.transport,
       drove: segment.transport === "drove",
-      km: segmentKm(office, segment),
+      km: drivenKm(office, segment) ?? 0,
     });
   }
 

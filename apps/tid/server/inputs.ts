@@ -3,6 +3,7 @@ import {
   breakRuleSchema,
   flexResetSchema,
   isoDateSchema,
+  MAX_KM,
   normRuleSchema,
   officeKindSchema,
   sickCategorySchema,
@@ -36,7 +37,7 @@ const monthKey = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use a month as YYY
 const officeFields = {
   name: z.string().trim().min(1, "An office needs a name").max(80),
   kind: officeKindSchema,
-  distanceFromHomeKm: z.number().min(0).max(10_000).nullable(),
+  distanceFromHomeKm: z.number().min(0).max(MAX_KM).nullable(),
   travelRelevant: z.boolean(),
   active: z.boolean(),
 };
@@ -111,7 +112,7 @@ const segmentFields = {
     .min(0)
     .max(24 * 60)
     .nullable(),
-  km: z.number().min(0).max(10_000).nullable().default(null),
+  km: z.number().min(0).max(MAX_KM).nullable().default(null),
   projectId: z.string().min(1),
   taskTypeId: z.string().min(1).nullable(),
 };

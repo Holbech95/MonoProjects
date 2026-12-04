@@ -323,13 +323,20 @@ function segment(
   projectId: string,
   taskTypeId: string | null,
 ): WorkSegment {
-  const office = offices.find((row) => row.id === officeId);
-  // Rule 10 in the fixture: a driven trip to a flagged office carries the
-  // office's distance, and nothing else carries km.
-  const km =
-    office?.travelRelevant && transport === "drove" ? (office.distanceFromHomeKm ?? null) : null;
-
-  return { order, officeId, transport, start, end, minutes: null, km, projectId, taskTypeId };
+  // The fixture records no per-segment km override, exactly as a save with none
+  // does: rule 10 prices the day from the office's distance, so correcting that
+  // distance would move these days too.
+  return {
+    order,
+    officeId,
+    transport,
+    start,
+    end,
+    minutes: null,
+    km: null,
+    projectId,
+    taskTypeId,
+  };
 }
 
 function workEntry(

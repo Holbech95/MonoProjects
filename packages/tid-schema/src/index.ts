@@ -60,5 +60,5 @@ export {
   workEntryWorkedMinutes,
 } from "./entry-math.ts";
 export type { DayTotals } from "./entry-math.ts";
-export { drivenKm, segmentKm, travelDay } from "./travel.ts";
+export { MAX_KM, drivenKm, storedKm, travelDay } from "./travel.ts";
 export type { TravelDay, TravelSegment } from "./travel.ts";

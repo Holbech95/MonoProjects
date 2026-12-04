@@ -4,7 +4,7 @@ import {
   type AbsenceEntry,
   type Database,
   dayNormMinutes,
-  drivenKm,
+  storedKm,
   type Entry,
   type EntryInput,
   type WorkEntry,
@@ -91,11 +91,11 @@ function withAbsenceCost(db: Database, input: EntryInput): EntryInput {
 }
 
 /**
- * Store order as 0..n-1 whatever order the client sent them in, and settle the
- * saved km through the schema's own rule (rule 10) rather than a copy of it: a
- * driven segment at a flagged office carries the km it sent or its office's
- * distance, and nothing else carries any. An office with no distance yet stores
- * null, so filling the distance in later still prices its recorded days.
+ * Store order as 0..n-1 whatever order the client sent them in, and keep only
+ * the km the person actually chose (`storedKm`, rule 10): an unflagged office or
+ * a trip that was not driven carries none, and a driven trip with no override
+ * stores null so the office's distance keeps applying — including after someone
+ * corrects that distance.
  */
 function normaliseSegments(db: Database, segments: WorkSegment[]): WorkSegment[] {
   return [...segments]
@@ -103,7 +103,7 @@ function normaliseSegments(db: Database, segments: WorkSegment[]): WorkSegment[]
     .map((segment, index) => {
       const office = db.offices.find((row) => row.id === segment.officeId);
 
-      return { ...segment, order: index, km: drivenKm(office, segment) };
+      return { ...segment, order: index, km: storedKm(office, segment) };
     });
 }
 

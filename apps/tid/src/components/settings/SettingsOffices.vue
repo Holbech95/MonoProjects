@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
 
-import type { Office } from "@monoprojects/tid-schema";
+import { MAX_KM, type Office } from "@monoprojects/tid-schema";
 import {
   Button,
   Card,
@@ -161,7 +161,7 @@ async function add() {
                 <NumberInput
                   v-model="row.distance"
                   :min="0"
-                  :max="10000"
+                  :max="MAX_KM"
                   :step="0.5"
                   :aria-label="`Distance from home for ${row.name || 'office'}`"
                 />
@@ -212,14 +212,14 @@ async function add() {
         </Field>
         <Field
           label="Distance from home (km)"
-          hint="Used to fill km on drove trips."
+          hint="Prices km on drove trips."
           html-for="new-office-distance"
         >
           <NumberInput
             id="new-office-distance"
             v-model="draft.distanceFromHomeKm"
             :min="0"
-            :max="10000"
+            :max="MAX_KM"
             :step="0.5"
           />
         </Field>

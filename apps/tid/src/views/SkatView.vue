@@ -57,7 +57,14 @@ function pickYear(value: string | null): void {
 
 const skat = computed(() => (db.value ? skatYear(db.value, year.value) : null));
 const km = computed(() => (db.value ? kmTotals(db.value, year.value) : null));
-const hasTravel = computed(() => (skat.value?.trips ?? 0) > 0);
+
+/**
+ * A trip is either a non-driven day or a driven one, and a driven trip always
+ * opens a km row — even at 0 km, when its office has no distance yet.
+ */
+const hasTravel = computed(
+  () => (skat.value?.notDriven ?? 0) > 0 || (km.value?.offices.length ?? 0) > 0,
+);
 </script>
 
 <template>
@@ -103,11 +110,11 @@ const hasTravel = computed(() => (skat.value?.trips ?? 0) > 0);
               :variant="hasTravel ? 'default' : 'muted'"
             >
               <TableCell>{{ formatMonth(year, row.month) }}</TableCell>
-              <TableCell numeric>{{ row.days }}</TableCell>
+              <TableCell numeric>{{ row.notDriven }}</TableCell>
             </TableRow>
             <TableRow variant="summary">
               <TableCell>Year</TableCell>
-              <TableCell numeric>{{ skat.days }}</TableCell>
+              <TableCell numeric>{{ skat.notDriven }}</TableCell>
             </TableRow>
           </tbody>
         </Table>

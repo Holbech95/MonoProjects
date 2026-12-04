@@ -20,9 +20,9 @@ import { type Database, formatMinutes } from "@monoprojects/tid-schema";
 import { databasePath, readDatabase, resolveDataDir } from "../server/store.ts";
 import {
   currentVacationYear,
-  headOfficeDays,
   kmTotals,
   monthSummary,
+  skatYear,
   tripsForMonth,
   vacationStatus,
   vacationWindowSummary,
@@ -144,7 +144,7 @@ for (const travelYear of new Set([
 
   console.log("");
   console.log(
-    `Travel ${travelYear}: not driven ${headOfficeDays(db, travelYear)} d · km ${totals.total}`,
+    `Travel ${travelYear}: not driven ${skatYear(db, travelYear).notDriven} d · km ${totals.total}`,
   );
 
   for (const office of totals.offices) {
