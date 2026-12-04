@@ -96,7 +96,13 @@ export function entryWorkedMinutes(entry: EntryInput): Minutes {
   return entry.kind === "work" ? workEntryWorkedMinutes(entry) : 0;
 }
 
-/** Rule 1: holiday override → weekday norm → 0 at the weekend. */
+/**
+ * Rule 1: holiday override → weekday norm → 0 at the weekend.
+ *
+ * Throws on a malformed date: every stored date is schema-validated, so one
+ * that is not a date is a bug worth surfacing rather than a silent 0 that
+ * quietly changes a balance.
+ */
 export function dayNormMinutes(settings: Settings, date: ISODate, holidays: Holiday[]): Minutes {
   const holiday = holidays.find((row) => row.date === date);
 

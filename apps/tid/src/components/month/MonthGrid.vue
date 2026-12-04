@@ -115,8 +115,12 @@ const weeks = computed(() => {
         const entry = props.session.entryFor(date);
 
         // Rule 5: a future date with nothing on it does not count towards the
-        // balance, so it must not drag the week down either.
-        if (entry === null && date > today) return { worked: 0, norm: 0, balance: 0 };
+        // balance. Its norm is still what the week expects, so the Norm column
+        // keeps it — the same way a vacation day keeps its norm while
+        // contributing nothing to the balance.
+        if (entry === null && date > today) {
+          return { worked: 0, norm: normFor(date), balance: 0 };
+        }
 
         return dayTotals(entry, normFor(date));
       }),
