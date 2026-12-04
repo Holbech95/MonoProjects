@@ -313,14 +313,16 @@ All writes: validate with zod → apply → atomic write → append change recor
 
 Each milestone is a handoff-ready ticket under `.scratch/tid/issues/`. Build them in order; a ticket that disagrees with this spec is a bug in the ticket.
 
-| #   | Ticket                                                                   | Delivers                                                                                                                                      |
-| --- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | [`issues/01-scaffold.md`](issues/01-scaffold.md)                         | workspace + shared UI packages, schema types, dev server, JSON store, mock data, Storybook with themed stories, light/dark toggle, boot guard |
-| 2   | [`issues/02-settings.md`](issues/02-settings.md)                         | catalogues, effective-dated norms and break rule, vacation config, settings UI                                                                |
-| 3   | [`issues/03-month-grid.md`](issues/03-month-grid.md)                     | the month grid, segments, break resolution, fill aids, undo, change log                                                                       |
-| 4   | [`issues/04-arithmetic-and-views.md`](issues/04-arithmetic-and-views.md) | balance arithmetic, vacation ledger and year close, home, year, vacation screens                                                              |
-| 5   | [`issues/05-travel-and-skat.md`](issues/05-travel-and-skat.md)           | travel flags, km, the SKAT page                                                                                                               |
-| 6   | [`issues/06-danish-backup-boot.md`](issues/06-danish-backup-boot.md)     | Danish dictionary, holiday generator skill, Drive backup, systemd unit                                                                        |
+| #   | Ticket                                                                             | Delivers                                                                                                                                      |
+| --- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | [`issues/done/01-scaffold.md`](issues/done/01-scaffold.md)                         | workspace + shared UI packages, schema types, dev server, JSON store, mock data, Storybook with themed stories, light/dark toggle, boot guard |
+| 2   | [`issues/done/02-settings.md`](issues/done/02-settings.md)                         | catalogues, effective-dated norms and break rule, vacation config, settings UI                                                                |
+| 3   | [`issues/done/03-month-grid.md`](issues/done/03-month-grid.md)                     | the month grid, segments, break resolution, fill aids, undo, change log                                                                       |
+| 4   | [`issues/done/04-arithmetic-and-views.md`](issues/done/04-arithmetic-and-views.md) | balance arithmetic, vacation ledger and year close, home, year, vacation screens                                                              |
+| 5   | [`issues/done/05-travel-and-skat.md`](issues/done/05-travel-and-skat.md)           | travel flags, km, the SKAT page                                                                                                               |
+| 6   | [`issues/06-danish-backup-boot.md`](issues/06-danish-backup-boot.md)               | Danish dictionary, holiday generator skill, Drive backup, systemd unit                                                                        |
+
+Delivered tickets move to `issues/done/`, so what sits in `issues/` is the work still open; a ticket's delivery note and review rounds travel with it.
 
 Backup and boot are last on purpose: they need the data file to have stopped changing shape.
 

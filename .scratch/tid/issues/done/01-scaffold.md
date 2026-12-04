@@ -1,6 +1,6 @@
 # 01 — Scaffold `apps/tid` and `packages/tid-schema`
 
-Status: open
+Status: done
 Type: task
 Blocked by: —
 

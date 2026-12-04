@@ -1,6 +1,6 @@
 # 02 — Settings: catalogues, norms, vacation config
 
-Status: open
+Status: done
 Type: task
 Blocked by: 01
 
