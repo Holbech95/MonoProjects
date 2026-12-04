@@ -17,6 +17,7 @@ import { entryInputSchema } from "./inputs.ts";
 import { readPayload } from "./request.ts";
 import { resolveLotId } from "./vacation.ts";
 import { appendChange, mutate, type DataContext } from "./write.ts";
+import { liveEntry, vacationYearContaining } from "../src/lib/calc.ts";
 
 /**
  * The entry endpoints (spec §6): one live entry per date, replaced wholesale,
@@ -29,9 +30,33 @@ import { appendChange, mutate, type DataContext } from "./write.ts";
  * absence records what it cost at the norm in force that day — so a day logged
  * under last year's schedule keeps its own number. The server owns both, which
  * is why a lot override is the only part of this the client can send.
+ *
+ * A closed window is spent out: its leftovers were carried or forfeited, so a
+ * new booking there (or a change of lot on an old one) is refused. Editing the
+ * note, reason or fraction of a booking that keeps its lot still works.
  */
 function withAbsenceCost(db: Database, input: EntryInput): EntryInput {
   if (input.kind === "work") return input;
+
+  const spends = input.kind === "vacation" || input.kind === "special_leave";
+  const window = spends ? vacationYearContaining(db, input.date) : null;
+
+  if (window !== null && window.closedAt !== null) {
+    const existing = liveEntry(db, input.date);
+    const keepsLot =
+      existing !== null &&
+      existing.kind !== "work" &&
+      existing.kind === input.kind &&
+      existing.lotId !== null &&
+      existing.lotId === input.lotId;
+
+    if (!keepsLot) {
+      throw new ApiError(
+        409,
+        `The ${window.id} vacation year is closed; book the day in a window that is still open.`,
+      );
+    }
+  }
 
   const costMinutes = Math.round(
     dayNormMinutes(db.settings, input.date, db.holidays) * input.fraction,
@@ -83,11 +108,7 @@ function assertReferences(db: Database, input: EntryInput): void {
   });
 }
 
-/** A date holds at most one live entry; the grid keys a row by its date. */
-function liveEntry(db: Database, date: ISODate): Entry | undefined {
-  return db.entries.find((entry) => entry.date === date && entry.deletedAt === null);
-}
-
+/** Where an entry sits in the store, or a 404 the API can show. */
 function indexOfEntry(db: Database, id: string): number {
   const index = db.entries.findIndex((entry) => entry.id === id);
 

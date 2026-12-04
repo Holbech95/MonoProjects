@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { formatMinutes, type AbsenceEntry, type ISODate } from "@monoprojects/tid-schema";
 import {
-  Badge,
-  Button,
   Card,
   EmptyState,
   Notice,
@@ -15,8 +13,8 @@ import {
 } from "@monoprojects/ui";
 import { computed, ref, watch } from "vue";
 
-import YearCloseDialog from "../components/vacation/YearCloseDialog.vue";
-import { vacationStatus, vacationYearContaining } from "../lib/calc";
+import VacationYearPanel from "../components/vacation/VacationYearPanel.vue";
+import { currentVacationYear, vacationYearContaining } from "../lib/calc";
 import { formatDate, formatDays, localToday } from "../lib/format";
 import { toEntryInput } from "../lib/grid";
 import { useDatabaseStore } from "../stores/db";
@@ -24,7 +22,6 @@ import { useDatabaseStore } from "../stores/db";
 const store = useDatabaseStore();
 const today = localToday();
 const selectedId = ref("");
-const closeOpen = ref(false);
 const overrideError = ref("");
 
 const db = computed(() => store.database);
@@ -35,9 +32,7 @@ const years = computed(() =>
   ),
 );
 
-const current = computed(() =>
-  db.value ? (vacationYearContaining(db.value, today) ?? null) : null,
-);
+const current = computed(() => (db.value ? currentVacationYear(db.value, today) : null));
 
 // The tabs need a value that exists; the newest started window is the default.
 watch(
@@ -50,19 +45,11 @@ watch(
   { immediate: true },
 );
 
-const active = computed(
-  () => years.value.find((year) => year.id === selectedId.value) ?? years.value[0] ?? null,
-);
-
-const status = computed(() =>
-  db.value && active.value ? vacationStatus(db.value, active.value.id, today) : null,
-);
-
 const tabs = computed(() => years.value.map((year) => ({ value: year.id, label: year.id })));
 
 interface SpendRow {
   date: ISODate;
-  kind: string;
+  kind: AbsenceEntry["kind"];
   days: number;
   costMinutes: number;
   note: string;
@@ -75,11 +62,12 @@ interface SpendRow {
 
 /** Every vacation and special booking, newest first — one row per day spent. */
 const history = computed<SpendRow[]>(() => {
-  if (!db.value) return [];
+  const database = db.value;
+  if (!database) return [];
 
-  const lots = new Map(db.value.vacationLots.map((lot) => [lot.id, lot]));
+  const lots = new Map(database.vacationLots.map((lot) => [lot.id, lot]));
 
-  return db.value.entries
+  return database.entries
     .filter(
       (entry): entry is AbsenceEntry =>
         entry.deletedAt === null && (entry.kind === "vacation" || entry.kind === "special_leave"),
@@ -88,9 +76,9 @@ const history = computed<SpendRow[]>(() => {
       const lot = entry.lotId === null ? null : (lots.get(entry.lotId) ?? null);
       // A manual override may only point at a lot in the window that covers
       // this day, which is what the server checks too.
-      const window = vacationYearContaining(db.value!, entry.date);
-      const lotOptions = db
-        .value!.vacationLots.filter((row) => row.yearId === window?.id)
+      const window = vacationYearContaining(database, entry.date);
+      const lotOptions = database.vacationLots
+        .filter((row) => row.yearId === window?.id)
         .sort((left, right) => left.id.localeCompare(right.id))
         .map((row) => ({ value: row.id, label: `${row.label} · ${row.yearId}` }));
 
@@ -110,7 +98,7 @@ const history = computed<SpendRow[]>(() => {
     .sort((left, right) => right.date.localeCompare(left.date));
 });
 
-/** Store a manual lot override; `null` lets the server resolve it again. */
+/** Store a manual lot override; the server refuses one in a closed window. */
 async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
   overrideError.value = "";
   const input = toEntryInput(row.entry);
@@ -127,23 +115,11 @@ async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
 
 <template>
   <section class="flex flex-col gap-6">
-    <header class="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-semibold tracking-tight">Vacation</h1>
-        <p class="mt-1 text-sm text-[var(--ui-muted)]">
-          Lots, expiry and every day spent. A close carries what the cap allows into the next
-          window.
-        </p>
-      </div>
-      <Button
-        v-if="active && active.startsOn <= today"
-        variant="secondary"
-        size="sm"
-        :disabled="active.closedAt !== null"
-        @click="closeOpen = true"
-      >
-        {{ active.closedAt === null ? `Close ${active.id}` : "Year closed" }}
-      </Button>
+    <header>
+      <h1 class="text-2xl font-semibold tracking-tight">Vacation</h1>
+      <p class="mt-1 text-sm text-[var(--ui-muted)]">
+        Lots, expiry and every day spent. A close carries what the cap allows into the next window.
+      </p>
     </header>
 
     <p v-if="store.error" class="text-sm text-[var(--ui-danger)]" role="alert">{{ store.error }}</p>
@@ -154,115 +130,12 @@ async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
       description="Reading the vacation ledger."
     />
 
-    <template v-else-if="db && active && status">
-      <Tabs v-if="tabs.length > 0" v-model="selectedId" :tabs="tabs" aria-label="Vacation years" />
-
-      <Card :title="`Vacation year ${active.id}`">
-        <template #header>
-          <div class="flex items-center gap-2">
-            <Badge :tone="active.closedAt === null ? 'accent' : 'neutral'">
-              {{ active.closedAt === null ? "Open" : "Closed" }}
-            </Badge>
-            <span class="text-xs text-[var(--ui-muted)]">
-              {{ formatDate(active.startsOn) }} – {{ formatDate(active.expiresOn) }}
-            </span>
-          </div>
+    <template v-else-if="db && tabs.length > 0">
+      <Tabs v-model="selectedId" :tabs="tabs" aria-label="Vacation years">
+        <template v-for="tab in tabs" :key="tab.value" #[tab.value]>
+          <VacationYearPanel :year-id="tab.value" />
         </template>
-
-        <dl class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-              Earned
-            </dt>
-            <dd class="mt-1 text-xl font-semibold tabular-nums">
-              {{ formatDays(status.earnedDays) }} d
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">Used</dt>
-            <dd class="mt-1 text-xl font-semibold tabular-nums">
-              {{ formatDays(status.usedDays) }} d
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-              Scheduled
-            </dt>
-            <dd class="mt-1 text-xl font-semibold tabular-nums">
-              {{ formatDays(status.scheduledDays) }} d
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
-              Remaining
-            </dt>
-            <dd class="mt-1 text-xl font-semibold tabular-nums">
-              {{ formatDays(status.remainingDays) }} d
-            </dd>
-          </div>
-        </dl>
-      </Card>
-
-      <Card title="Lots">
-        <Table>
-          <thead>
-            <TableRow>
-              <TableHeader>Lot</TableHeader>
-              <TableHeader>Kind</TableHeader>
-              <TableHeader numeric>Granted</TableHeader>
-              <TableHeader numeric>Used</TableHeader>
-              <TableHeader numeric>Scheduled</TableHeader>
-              <TableHeader numeric>Remaining</TableHeader>
-              <TableHeader>Expires</TableHeader>
-            </TableRow>
-          </thead>
-          <tbody>
-            <TableRow v-for="row in status.lots" :key="row.lot.id">
-              <TableCell>{{ row.lot.label }}</TableCell>
-              <TableCell>
-                <Badge :tone="row.lot.kind === 'special' ? 'accent' : 'neutral'">
-                  {{ row.lot.kind }}
-                </Badge>
-              </TableCell>
-              <TableCell numeric>{{ formatDays(row.lot.grantedDays) }}</TableCell>
-              <TableCell numeric>{{ formatDays(row.usedDays) }}</TableCell>
-              <TableCell numeric>{{ formatDays(row.scheduledDays) }}</TableCell>
-              <TableCell numeric>{{ formatDays(row.remainingDays) }}</TableCell>
-              <TableCell>
-                <span :class="row.expired || row.closed ? 'text-[var(--ui-muted)]' : ''">
-                  {{ formatDate(row.lot.expiresOn) }}
-                </span>
-                <Badge v-if="row.closed" tone="neutral">closed</Badge>
-                <Badge v-else-if="row.expired" tone="neutral">expired</Badge>
-              </TableCell>
-            </TableRow>
-          </tbody>
-        </Table>
-      </Card>
-
-      <Card title="At risk">
-        <p v-if="status.atRisk.length === 0" class="text-sm text-[var(--ui-muted)]">
-          Nothing is expiring with days left on it.
-        </p>
-
-        <ul v-else class="flex flex-col divide-y divide-[var(--ui-border)]">
-          <li
-            v-for="row in status.atRisk"
-            :key="row.lot.id"
-            class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0"
-          >
-            <span>
-              <span class="font-medium">{{ formatDays(row.remainingDays) }} d</span>
-              of {{ row.lot.label }}
-              {{ row.expired ? "expired" : "expire" }}
-              {{ formatDate(row.lot.expiresOn) }}
-            </span>
-            <Badge :tone="row.expired ? 'danger' : 'warning'">
-              {{ row.expired ? "Expired" : `${row.expiresInDays} days` }}
-            </Badge>
-          </li>
-        </ul>
-      </Card>
+      </Tabs>
 
       <Card title="Spend history">
         <p v-if="history.length === 0" class="text-sm text-[var(--ui-muted)]">
@@ -308,8 +181,12 @@ async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
           </Table>
         </template>
       </Card>
-
-      <YearCloseDialog v-model:open="closeOpen" :year-id="active.id" />
     </template>
+
+    <EmptyState
+      v-else-if="db"
+      title="No vacation year yet"
+      description="Save the vacation settings once and the ledger is materialised."
+    />
   </section>
 </template>

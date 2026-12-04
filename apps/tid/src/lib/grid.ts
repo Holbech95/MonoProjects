@@ -19,10 +19,6 @@ import {
   type WorkSegment,
 } from "@monoprojects/tid-schema";
 
-import { breakRuleOn } from "./calc";
-
-export { breakRuleOn };
-
 /**
  * The grid's cell model: everything the month table does to one day's entry.
  *
@@ -103,11 +99,6 @@ export function gridDefaults(database: Database): GridDefaults {
     taskTypeId: database.settings.defaultTaskTypeId,
   };
 }
-
-/**
- * The break rule in force on a date lives with the rest of the arithmetic, in
- * `calc.ts`; the grid re-exports it because the month view imports it here.
- */
 
 // ── building a day ─────────────────────────────────────────
 const DAY_START = 8 * 60;

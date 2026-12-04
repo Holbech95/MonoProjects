@@ -15,7 +15,6 @@ import { useDatabaseStore } from "../../stores/db";
 const open = defineModel<boolean>("open", { default: false });
 
 const props = defineProps<{ yearId: string }>();
-const emit = defineEmits<{ closed: [string] }>();
 
 const store = useDatabaseStore();
 const preview = ref<VacationClosePreview | null>(null);
@@ -40,7 +39,6 @@ async function confirm(): Promise<void> {
 
   try {
     await store.closeVacationYear(props.yearId, note.value);
-    emit("closed", props.yearId);
     open.value = false;
   } catch (cause) {
     error.value = (cause as Error).message;

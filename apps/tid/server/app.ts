@@ -11,7 +11,7 @@ import {
   type TaskType,
   type WorkEntry,
 } from "@monoprojects/tid-schema";
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import { ZodError, type ZodType, type z } from "zod";
 
 import { ApiError, describeZodError } from "./errors.ts";
@@ -32,13 +32,8 @@ import {
 } from "./inputs.ts";
 import { mergeSettings, validateSettings } from "./settings.ts";
 import { currentMode, readDatabase, resolveDataDir, writeDatabase, type TidMode } from "./store.ts";
-import {
-  closePreview,
-  closeVacationYear,
-  currentWindow,
-  materializeLedger,
-  serverToday,
-} from "./vacation.ts";
+import { localToday } from "../src/lib/format.ts";
+import { closePreview, closeVacationYear, currentWindow, materializeLedger } from "./vacation.ts";
 import { appendChange, mutate, type DataContext } from "./write.ts";
 
 export interface TidApi {
@@ -251,7 +246,7 @@ function refuseDeleteWhenReferenced(what: string, count: ReferenceCount): void {
  */
 function syncLedger(dataDir: string, mode: TidMode): void {
   const db = readDatabase(dataDir, mode);
-  const result = materializeLedger(db, serverToday());
+  const result = materializeLedger(db, localToday());
   const changed =
     result.createdYears.length > 0 ||
     result.createdLots > 0 ||
@@ -311,7 +306,7 @@ export function createApi(): TidApi {
 
       // The ledger is derived from these settings: rebuild it in the same write,
       // and refuse the change when it would rewrite lots that already carry spend.
-      const ledger = materializeLedger(db, serverToday());
+      const ledger = materializeLedger(db, localToday());
 
       if (ledger.conflicts.length > 0) {
         throw new ApiError(409, ledger.conflicts.join(" "));
@@ -334,7 +329,7 @@ export function createApi(): TidApi {
   // ── vacation close ───────────────────────────────────────
   app.get("/api/vacation/close-preview", (request) => {
     const db = readDatabase(dataDir, mode);
-    const today = serverToday();
+    const today = localToday();
     const yearId = request.req.query("year") ?? currentWindow(db, today).id;
 
     return request.json({ preview: closePreview(db, yearId, today) });
@@ -342,7 +337,7 @@ export function createApi(): TidApi {
 
   app.post("/api/vacation/close-year", async (request) => {
     const input = await readPayload(request, closeRequestSchema);
-    const today = serverToday();
+    const today = localToday();
 
     const result = mutate(context, (db) => {
       const closed = closeVacationYear(db, input.vacationYearId, today, input.note);

@@ -3,7 +3,8 @@
  *
  *   pnpm --filter @monoprojects/tid sanity              # current window
  *   pnpm --filter @monoprojects/tid sanity 2026-27      # one window
- *   TID_DATA_DIR=./data-mock pnpm --filter @monoprojects/tid sanity --as-of 2026-12-15
+ *   TID_MODE=mock TID_DATA_DIR=./data-mock pnpm --filter @monoprojects/tid sanity \
+ *     --as-of 2026-12-15
  *
  * Prints, for one vacation year: every lot (granted / used / remaining /
  * expiry) and each month's worked / norm / balance. It reads `TID_DATA_DIR`
@@ -16,10 +17,10 @@ import { type Database, formatMinutes } from "@monoprojects/tid-schema";
 
 import { databasePath, readDatabase, resolveDataDir } from "../server/store.ts";
 import {
+  currentVacationYear,
   monthSummary,
   vacationStatus,
   vacationWindowSummary,
-  vacationYearContaining,
 } from "../src/lib/calc.ts";
 import { formatDays, localToday } from "../src/lib/format.ts";
 
@@ -63,9 +64,7 @@ for (let index = 0; index < argv.length; index += 1) {
 const requestedId = positional[0];
 const year =
   (requestedId !== undefined ? db.vacationYears.find((row) => row.id === requestedId) : null) ??
-  vacationYearContaining(db, asOf) ??
-  [...db.vacationYears].sort((left, right) => left.startsOn.localeCompare(right.startsOn)).at(-1) ??
-  null;
+  currentVacationYear(db, asOf);
 
 if (!year) {
   console.error(`tid sanity: no vacation year to report. Ledger rows: ${db.vacationYears.length}.`);

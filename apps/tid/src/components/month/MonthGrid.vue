@@ -16,9 +16,9 @@ import { IconButton, Table, TableCell, TableHeader, TableRow } from "@monoprojec
 import { computed, ref, watch } from "vue";
 
 import type { DaySession } from "../../composables/useDaySession";
+import { breakRuleOn } from "../../lib/calc";
 import {
   blankWorkEntry,
-  breakRuleOn,
   cellColumn,
   gridDefaults,
   readCell,

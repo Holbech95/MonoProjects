@@ -6,12 +6,12 @@ import { RouterLink } from "vue-router";
 
 import YearCloseDialog from "../components/vacation/YearCloseDialog.vue";
 import {
+  currentVacationYear,
   flexBalance,
   minutesToDays,
   rangeSummary,
   vacationStatus,
   vacationWindowSummary,
-  vacationYearContaining,
 } from "../lib/calc";
 import { formatDate, formatDays, localToday } from "../lib/format";
 import { useDatabaseStore } from "../stores/db";
@@ -22,18 +22,8 @@ const closeOpen = ref(false);
 
 const db = computed(() => store.database);
 
-/** The newest window that covers today; the list is sorted oldest first. */
-const currentYear = computed(() => {
-  if (!db.value) return null;
-
-  return (
-    vacationYearContaining(db.value, today) ??
-    [...db.value.vacationYears]
-      .sort((left, right) => left.startsOn.localeCompare(right.startsOn))
-      .at(-1) ??
-    null
-  );
-});
+/** The newest window that covers today, or the newest one there is. */
+const currentYear = computed(() => (db.value ? currentVacationYear(db.value, today) : null));
 
 const status = computed(() =>
   db.value && currentYear.value ? vacationStatus(db.value, currentYear.value.id, today) : null,

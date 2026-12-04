@@ -32,12 +32,6 @@ import { ApiError } from "./errors.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Today in local time — the server and the SPA must agree on which day it is. */
-export function serverToday(): ISODate {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-}
-
 function pad(value: number): string {
   return String(value).padStart(2, "0");
 }

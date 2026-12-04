@@ -554,7 +554,7 @@ export function vacationStatus(db: Database, yearId: string, asOf: ISODate): Vac
         left.lot.expiresOn.localeCompare(right.lot.expiresOn),
     );
 
-  const sum = (
+  const sumLots = (
     kind: VacationLot["kind"] | "all",
     field: "grantedDays" | "usedDays" | "scheduledDays" | "remainingDays",
   ): number =>
@@ -574,13 +574,13 @@ export function vacationStatus(db: Database, yearId: string, asOf: ISODate): Vac
   return {
     year,
     lots,
-    earnedDays: sum("all", "grantedDays"),
-    usedDays: sum("all", "usedDays"),
-    scheduledDays: sum("all", "scheduledDays"),
-    remainingDays: sum("all", "remainingDays"),
-    statutoryRemainingDays: sum("statutory", "remainingDays"),
-    specialRemainingDays: sum("special", "remainingDays"),
-    carriedRemainingDays: sum("carried", "remainingDays"),
+    earnedDays: sumLots("all", "grantedDays"),
+    usedDays: sumLots("all", "usedDays"),
+    scheduledDays: sumLots("all", "scheduledDays"),
+    remainingDays: sumLots("all", "remainingDays"),
+    statutoryRemainingDays: sumLots("statutory", "remainingDays"),
+    specialRemainingDays: sumLots("special", "remainingDays"),
+    carriedRemainingDays: sumLots("carried", "remainingDays"),
     expiringSoon: atRisk.filter((row) => !row.expired),
     atRisk,
   };
@@ -593,6 +593,24 @@ export function vacationYearContaining(db: Database, date: ISODate): VacationYea
       .filter((year) => date >= year.startsOn && date <= year.expiresOn)
       .sort((left, right) => left.startsOn.localeCompare(right.startsOn))
       .at(-1) ?? null
+  );
+}
+
+/**
+ * The window to show for "now": the one containing today, else the newest one
+ * that has started, else the newest in the ledger. Every screen reads it from
+ * here so they cannot disagree about which year they mean.
+ */
+export function currentVacationYear(db: Database, today: ISODate): VacationYear | null {
+  const years = [...db.vacationYears].sort((left, right) =>
+    left.startsOn.localeCompare(right.startsOn),
+  );
+
+  return (
+    vacationYearContaining(db, today) ??
+    years.filter((year) => year.startsOn <= today).at(-1) ??
+    years.at(-1) ??
+    null
   );
 }
 

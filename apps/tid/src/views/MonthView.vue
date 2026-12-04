@@ -16,7 +16,8 @@ import { RouterLink, useRoute } from "vue-router";
 
 import MonthGrid from "../components/month/MonthGrid.vue";
 import { useDaySession } from "../composables/useDaySession";
-import { breakRuleOn, gridDefaults } from "../lib/grid";
+import { breakRuleOn } from "../lib/calc";
+import { gridDefaults } from "../lib/grid";
 import { useDatabaseStore } from "../stores/db";
 
 const route = useRoute();
