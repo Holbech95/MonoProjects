@@ -1,0 +1,641 @@
+<script setup lang="ts">
+import {
+  type AbsenceKind,
+  type BreakRule,
+  type EntryInput,
+  formatMinutes,
+  isoWeek,
+  type ISODate,
+  type Minutes,
+  type WorkEntryInput,
+} from "@monoprojects/tid-schema";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  ColourInput,
+  Dialog,
+  DurationInput,
+  Field,
+  IconButton,
+  Select,
+  TableCell,
+  TableRow,
+  TextInput,
+  TimeInput,
+} from "@monoprojects/ui";
+import { computed, reactive, ref } from "vue";
+
+import {
+  addSegment,
+  dayWorked,
+  type GridColumn,
+  type GridDefaults,
+  removeSegment,
+  segmentsDiffer,
+  segmentWorked,
+  withBreakResolved,
+  writeCell,
+} from "../../lib/grid";
+import { useDatabaseStore } from "../../stores/db";
+
+const props = defineProps<{
+  date: ISODate;
+  entry: EntryInput | null;
+  norm: Minutes;
+  breakRule: BreakRule;
+  holidayName: string | null;
+  today: ISODate;
+  inMonth: boolean;
+  mainRow: number;
+  expanded: boolean;
+  defaults: GridDefaults;
+  selection: { row: number; column: number; to: number } | null;
+}>();
+
+const emit = defineEmits<{
+  edit: [entry: EntryInput | null];
+  toggle: [];
+  expand: [];
+  remove: [];
+  history: [];
+}>();
+
+const store = useDatabaseStore();
+
+// ── catalogues ─────────────────────────────────────────────
+const projectOptions = computed(() =>
+  (store.database?.projects ?? [])
+    .filter((project) => project.active)
+    .map((project) => ({
+      value: project.id,
+      label: project.name ? `${project.number} · ${project.name}` : project.number,
+    }))
+    .sort((left, right) => left.label.localeCompare(right.label, undefined, { numeric: true })),
+);
+const officeOptions = computed(() =>
+  (store.database?.offices ?? [])
+    .filter((office) => office.active)
+    .map((office) => ({ value: office.id, label: office.name })),
+);
+const taskOptions = computed(() => [
+  { value: "", label: "No task" },
+  ...(store.database?.taskTypes ?? [])
+    .filter((task) => task.active)
+    .map((task) => ({ value: task.id, label: task.name })),
+]);
+
+const TYPE_OPTIONS = [
+  { value: "work", label: "Work" },
+  { value: "vacation", label: "Vacation" },
+  { value: "special_leave", label: "Special leave" },
+  { value: "sick", label: "Sick" },
+  { value: "flex_off", label: "Flex off" },
+];
+
+const TRANSPORT_OPTIONS = [
+  { value: "none", label: "None" },
+  { value: "drove", label: "Drove" },
+  { value: "colleague", label: "Colleague" },
+  { value: "bike", label: "Bike" },
+  { value: "public", label: "Transit" },
+  { value: "walk", label: "Walk" },
+];
+
+const FRACTION_OPTIONS = [
+  { value: "0.25", label: "¼" },
+  { value: "0.5", label: "½" },
+  { value: "0.75", label: "¾" },
+  { value: "1", label: "1" },
+];
+
+// ── derived ────────────────────────────────────────────────
+const work = computed<WorkEntryInput | null>(() =>
+  props.entry?.kind === "work" ? props.entry : null,
+);
+
+const absence = computed(() => (props.entry && props.entry.kind !== "work" ? props.entry : null));
+
+const planned = computed(() => props.entry !== null && props.date > props.today);
+
+const dayLabel = computed(() =>
+  new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${props.date}T00:00:00Z`)),
+);
+
+const weekNumber = computed(() => isoWeek(props.date).week);
+
+const mainStart = computed(() => work.value?.segments[0]?.start ?? null);
+const mainEnd = computed(() => work.value?.segments.at(-1)?.end ?? null);
+const worked = computed(() => (work.value ? dayWorked(work.value) : 0));
+
+const canSplit = computed(() => (work.value?.segments.length ?? 0) < 4);
+const showSegments = computed(() => props.expanded && work.value !== null);
+const breakTaken = computed(() => work.value?.breakTaken ?? false);
+const overridden = computed(() => work.value?.segments[0]?.minutes != null);
+
+// ── cell plumbing ──────────────────────────────────────────
+function setting(column: GridColumn, value: string | number | null, segment = 0): void {
+  emit(
+    "edit",
+    writeCell(props.entry, segment, column, value, {
+      date: props.date,
+      norm: props.norm,
+      break: props.breakRule,
+      defaults: props.defaults,
+    }),
+  );
+}
+
+function setCell(segment: number, column: GridColumn, value: string | number | null): void {
+  setting(column, value, segment);
+}
+
+function setType(kind: string | null): void {
+  setting("type", kind === "work" ? "work" : ((kind ?? "work") as AbsenceKind));
+}
+
+function setBreakTaken(taken: boolean): void {
+  if (!work.value) return;
+
+  const resolved = withBreakResolved(work.value, work.value, props.breakRule).breakMinutes;
+
+  emit("edit", { ...work.value, breakTaken: taken, breakMinutes: taken ? resolved : 0 });
+}
+
+/** Typing the computed total back in clears the override instead of pinning it. */
+function setMainHours(minutes: number | null): void {
+  if (!work.value) return;
+
+  const override = minutes === null || minutes === dayWorked(work.value) ? null : minutes;
+
+  emit("edit", {
+    ...work.value,
+    segments: work.value.segments.map((row, index) =>
+      index === 0 ? { ...row, minutes: override } : row,
+    ),
+  });
+}
+
+function setSegmentHours(index: number, minutes: number | null): void {
+  if (!work.value) return;
+
+  emit("edit", {
+    ...work.value,
+    segments: work.value.segments.map((row, at) =>
+      at === index
+        ? { ...row, minutes: minutes === segmentWorked(work.value!, index) ? null : minutes }
+        : row,
+    ),
+  });
+}
+
+/** Splitting opens the sub-rows: a new segment the user cannot see is a bug. */
+function split(index: number): void {
+  if (!work.value) return;
+
+  emit("edit", addSegment(work.value, index));
+  emit("expand");
+}
+
+function dropSegment(index: number): void {
+  if (!work.value) return;
+
+  const next = removeSegment(work.value, index);
+  if (next === null) {
+    emit("remove");
+    return;
+  }
+
+  emit("edit", next);
+}
+
+function isSelected(row: number, column: number): boolean {
+  const selection = props.selection;
+  if (!selection || selection.column !== column) return false;
+
+  const from = Math.min(selection.row, selection.to);
+  const to = Math.max(selection.row, selection.to);
+
+  return row >= from && row <= to;
+}
+
+function cellClass(row: number, column: number): string {
+  return isSelected(row, column)
+    ? "bg-[var(--ui-bg)] outline outline-1 -outline-offset-1 outline-[var(--ui-accent)]"
+    : "";
+}
+
+// ── inline project creation ────────────────────────────────
+const projectDialogOpen = ref(false);
+const projectDraft = reactive({ number: "", name: "", colour: "#0f766e" });
+const projectError = ref("");
+const creatingProject = ref(false);
+
+function openProjectDialog(): void {
+  projectDraft.number = "";
+  projectDraft.name = "";
+  projectDraft.colour = "#0f766e";
+  projectError.value = "";
+  projectDialogOpen.value = true;
+}
+
+async function createProject(): Promise<void> {
+  const number = projectDraft.number.trim();
+
+  if (!number) {
+    projectError.value = "A project needs a number.";
+    return;
+  }
+
+  creatingProject.value = true;
+
+  try {
+    const project = await store.createProject({
+      number,
+      name: projectDraft.name.trim(),
+      colour: projectDraft.colour,
+      active: true,
+    });
+
+    setting("project", project.id);
+    projectDialogOpen.value = false;
+  } catch (error) {
+    projectError.value = (error as Error).message;
+  } finally {
+    creatingProject.value = false;
+  }
+}
+</script>
+
+<template>
+  <TableRow :class="[inMonth ? '' : 'text-[var(--ui-muted)]', planned ? 'italic' : '']">
+    <TableCell dense :class="cellClass(mainRow, 0)">
+      <div class="flex items-center gap-1.5">
+        <span class="whitespace-nowrap font-medium">{{ dayLabel }}</span>
+        <Badge v-if="planned" tone="accent">planned</Badge>
+        <span v-if="holidayName" class="truncate text-xs text-[var(--ui-muted)]">
+          {{ holidayName }}
+        </span>
+      </div>
+    </TableCell>
+
+    <TableCell dense numeric>
+      <span class="text-xs text-[var(--ui-muted)]">{{ weekNumber }}</span>
+    </TableCell>
+
+    <template v-if="absence">
+      <TableCell :data-r="mainRow" :data-c="2" dense :class="cellClass(mainRow, 2)">
+        <Select
+          dense
+          :options="FRACTION_OPTIONS"
+          :model-value="String(absence.fraction)"
+          :aria-label="`Fraction of ${date}`"
+          @update:model-value="setting('fraction', Number($event))"
+        />
+      </TableCell>
+      <TableCell :data-r="mainRow" :data-c="3" dense :colspan="2" :class="cellClass(mainRow, 3)">
+        <TextInput
+          dense
+          placeholder="Reason"
+          :model-value="absence.reason"
+          :aria-label="`Reason for ${date}`"
+          @update:model-value="setting('reason', $event)"
+        />
+      </TableCell>
+      <TableCell dense numeric :title="`Norm ${formatMinutes(norm)} × ${absence.fraction}`">
+        <span class="tabular-nums">{{
+          absence.kind === "flex_off" ? "0:00" : formatMinutes(Math.round(norm * absence.fraction))
+        }}</span>
+      </TableCell>
+      <TableCell :data-r="mainRow" :data-c="6" dense :class="cellClass(mainRow, 6)">
+        <Select
+          dense
+          :options="TYPE_OPTIONS"
+          :model-value="absence.kind"
+          :aria-label="`Type for ${date}`"
+          @update:model-value="setType"
+        />
+      </TableCell>
+      <TableCell dense></TableCell>
+      <TableCell dense></TableCell>
+      <TableCell dense></TableCell>
+      <TableCell dense></TableCell>
+      <TableCell :data-r="mainRow" :data-c="11" dense :class="cellClass(mainRow, 11)">
+        <TextInput
+          dense
+          placeholder="Note"
+          :model-value="absence.note"
+          :aria-label="`Note for ${date}`"
+          @update:model-value="setting('note', $event)"
+        />
+      </TableCell>
+    </template>
+
+    <template v-else>
+      <TableCell :data-r="mainRow" :data-c="2" dense :class="cellClass(mainRow, 2)">
+        <TimeInput
+          dense
+          :model-value="mainStart"
+          :aria-label="`Start on ${date}`"
+          @update:model-value="setCell(0, 'start', $event)"
+        />
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="3" dense :class="cellClass(mainRow, 3)">
+        <TimeInput
+          dense
+          :model-value="mainEnd"
+          :aria-label="`End on ${date}`"
+          @update:model-value="setCell(work ? work.segments.length - 1 : 0, 'end', $event)"
+        />
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="4" dense :class="cellClass(mainRow, 4)">
+        <div class="flex items-center gap-1">
+          <Checkbox
+            :model-value="breakTaken"
+            :disabled="!work"
+            :aria-label="`Break taken on ${date}`"
+            @update:model-value="setBreakTaken($event)"
+          />
+          <div class="w-16">
+            <DurationInput
+              dense
+              :model-value="work ? work.breakMinutes : 0"
+              :min="0"
+              :disabled="!work || !breakTaken"
+              :aria-label="`Break minutes on ${date}`"
+              @update:model-value="setCell(0, 'break', $event ?? 0)"
+            />
+          </div>
+        </div>
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="5" dense :class="cellClass(mainRow, 5)">
+        <div class="flex items-center gap-1">
+          <div class="w-20">
+            <DurationInput
+              v-if="work && work.segments.length === 1"
+              dense
+              :model-value="work.segments[0]?.minutes ?? worked"
+              :aria-label="`Hours on ${date}`"
+              @update:model-value="setMainHours"
+            />
+            <span
+              v-else
+              class="tabular-nums"
+              :title="`Sum of ${work?.segments.length ?? 0} segments minus break`"
+            >
+              {{ formatMinutes(worked) }}
+            </span>
+          </div>
+          <IconButton
+            v-if="overridden"
+            label="Clear the hours override"
+            size="sm"
+            @click="setSegmentHours(0, null)"
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M2 6a4 4 0 1 0 1.2-2.8M2 2v2.5h2.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+              />
+            </svg>
+          </IconButton>
+        </div>
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="6" dense :class="cellClass(mainRow, 6)">
+        <Select
+          dense
+          :options="TYPE_OPTIONS"
+          :model-value="work ? 'work' : ''"
+          placeholder="Empty"
+          :aria-label="`Type for ${date}`"
+          @update:model-value="setType"
+        />
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="7" dense :class="cellClass(mainRow, 7)">
+        <div class="flex items-center gap-1">
+          <Select
+            dense
+            :options="projectOptions"
+            :model-value="work?.segments[0]?.projectId ?? null"
+            placeholder="Project"
+            create-label="New project"
+            :aria-label="`Project for ${date}`"
+            @update:model-value="setCell(0, 'project', $event)"
+            @create="openProjectDialog"
+          />
+          <span
+            v-if="work && segmentsDiffer(work, 'projectId')"
+            class="shrink-0 text-xs text-[var(--ui-muted)]"
+            :title="`${work.segments.length - 1} more segment project(s)`"
+            >+{{ work.segments.length - 1 }}</span
+          >
+        </div>
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="8" dense :class="cellClass(mainRow, 8)">
+        <Select
+          dense
+          :options="taskOptions"
+          :model-value="work?.segments[0]?.taskTypeId ?? ''"
+          placeholder="Task"
+          :aria-label="`Task for ${date}`"
+          @update:model-value="setCell(0, 'task', $event === '' ? null : $event)"
+        />
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="9" dense :class="cellClass(mainRow, 9)">
+        <div class="flex items-center gap-1">
+          <Select
+            dense
+            :options="officeOptions"
+            :model-value="work?.segments[0]?.officeId ?? null"
+            placeholder="Office"
+            :aria-label="`Office for ${date}`"
+            @update:model-value="setCell(0, 'office', $event)"
+          />
+          <span
+            v-if="work && segmentsDiffer(work, 'officeId')"
+            class="shrink-0 text-xs text-[var(--ui-muted)]"
+            >+{{ work.segments.length - 1 }}</span
+          >
+        </div>
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="10" dense :class="cellClass(mainRow, 10)">
+        <Select
+          dense
+          :options="TRANSPORT_OPTIONS"
+          :model-value="work?.segments[0]?.transport ?? 'none'"
+          :aria-label="`Transport for ${date}`"
+          @update:model-value="setCell(0, 'transport', $event)"
+        />
+      </TableCell>
+
+      <TableCell :data-r="mainRow" :data-c="11" dense :class="cellClass(mainRow, 11)">
+        <TextInput
+          dense
+          placeholder="Note"
+          :model-value="work?.note ?? ''"
+          :aria-label="`Note for ${date}`"
+          @update:model-value="setCell(0, 'note', $event)"
+        />
+      </TableCell>
+    </template>
+
+    <TableCell dense>
+      <div class="flex items-center justify-end gap-0.5">
+        <IconButton
+          v-if="work"
+          label="Add a segment"
+          size="sm"
+          :disabled="!canSplit"
+          @click="split(work.segments.length - 1)"
+        >
+          <span aria-hidden="true" class="text-sm leading-none">＋</span>
+        </IconButton>
+        <IconButton
+          v-if="work && work.segments.length > 1"
+          :label="expanded ? 'Collapse segments' : 'Expand segments'"
+          size="sm"
+          @click="emit('toggle')"
+        >
+          <span aria-hidden="true" class="text-sm leading-none">{{ expanded ? "▴" : "▾" }}</span>
+        </IconButton>
+        <IconButton label="History" size="sm" @click="emit('history')">
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.2" />
+            <path d="M6 3.4V6l1.8 1.1" fill="none" stroke="currentColor" stroke-width="1.2" />
+          </svg>
+        </IconButton>
+        <IconButton v-if="entry" label="Delete the day" size="sm" @click="emit('remove')">
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.3" />
+          </svg>
+        </IconButton>
+      </div>
+    </TableCell>
+  </TableRow>
+
+  <template v-if="showSegments && work">
+    <TableRow v-for="(segment, index) in work.segments" :key="`${date}-${index}`" variant="muted">
+      <TableCell dense>
+        <span class="text-xs">↳ {{ index + 1 }}</span>
+      </TableCell>
+      <TableCell dense></TableCell>
+
+      <TableCell :data-r="mainRow + 1 + index" :data-c="2" dense>
+        <TimeInput
+          dense
+          :model-value="segment.start"
+          :aria-label="`Segment ${index + 1} start on ${date}`"
+          @update:model-value="setCell(index, 'start', $event)"
+        />
+      </TableCell>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="3" dense>
+        <TimeInput
+          dense
+          :model-value="segment.end"
+          :aria-label="`Segment ${index + 1} end on ${date}`"
+          @update:model-value="setCell(index, 'end', $event)"
+        />
+      </TableCell>
+      <TableCell dense></TableCell>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="5" dense>
+        <DurationInput
+          dense
+          :model-value="segment.minutes ?? segmentWorked(work, index)"
+          :aria-label="`Segment ${index + 1} hours on ${date}`"
+          @update:model-value="setSegmentHours(index, $event)"
+        />
+      </TableCell>
+      <TableCell dense></TableCell>
+
+      <TableCell :data-r="mainRow + 1 + index" :data-c="7" dense>
+        <Select
+          dense
+          :options="projectOptions"
+          :model-value="segment.projectId"
+          :aria-label="`Segment ${index + 1} project on ${date}`"
+          @update:model-value="setCell(index, 'project', $event)"
+        />
+      </TableCell>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="8" dense>
+        <Select
+          dense
+          :options="taskOptions"
+          :model-value="segment.taskTypeId ?? ''"
+          :aria-label="`Segment ${index + 1} task on ${date}`"
+          @update:model-value="setCell(index, 'task', $event === '' ? null : $event)"
+        />
+      </TableCell>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="9" dense>
+        <Select
+          dense
+          :options="officeOptions"
+          :model-value="segment.officeId"
+          :aria-label="`Segment ${index + 1} office on ${date}`"
+          @update:model-value="setCell(index, 'office', $event)"
+        />
+      </TableCell>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="10" dense>
+        <Select
+          dense
+          :options="TRANSPORT_OPTIONS"
+          :model-value="segment.transport"
+          :aria-label="`Segment ${index + 1} transport on ${date}`"
+          @update:model-value="setCell(index, 'transport', $event)"
+        />
+      </TableCell>
+      <TableCell dense></TableCell>
+
+      <TableCell dense>
+        <div class="flex justify-end">
+          <IconButton label="Remove this segment" size="sm" @click="dropSegment(index)">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.3" />
+            </svg>
+          </IconButton>
+        </div>
+      </TableCell>
+    </TableRow>
+  </template>
+
+  <Dialog
+    v-model:open="projectDialogOpen"
+    title="New project"
+    description="It is created and picked for this cell."
+  >
+    <div class="flex flex-col gap-3">
+      <Field label="Number" required html-for="grid-project-number">
+        <TextInput id="grid-project-number" v-model="projectDraft.number" placeholder="2412" />
+      </Field>
+      <Field label="Name" hint="Optional." html-for="grid-project-name">
+        <TextInput id="grid-project-name" v-model="projectDraft.name" />
+      </Field>
+      <Field label="Colour" html-for="grid-project-colour">
+        <ColourInput id="grid-project-colour" v-model="projectDraft.colour" />
+      </Field>
+      <p v-if="projectError" class="text-sm text-[var(--ui-danger)]" role="alert">
+        {{ projectError }}
+      </p>
+    </div>
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <Button variant="secondary" @click="projectDialogOpen = false">Cancel</Button>
+        <Button :disabled="creatingProject" @click="createProject">Create and pick</Button>
+      </div>
+    </template>
+  </Dialog>
+</template>

@@ -12,6 +12,7 @@ const props = withDefaults(
     autocomplete?: string;
     disabled?: boolean;
     invalid?: boolean;
+    dense?: boolean;
   }>(),
   {
     id: undefined,
@@ -21,11 +22,13 @@ const props = withDefaults(
     autocomplete: undefined,
     disabled: false,
     invalid: false,
+    dense: false,
   },
 );
 
 const classes = computed(() => [
-  "h-10 w-full rounded-[var(--ui-radius)] border bg-[var(--ui-surface)] px-3 text-sm text-[var(--ui-fg)] placeholder:text-[var(--ui-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60",
+  "w-full rounded-[var(--ui-radius)] border bg-[var(--ui-surface)] text-sm text-[var(--ui-fg)] placeholder:text-[var(--ui-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60",
+  props.dense ? "h-8 px-1.5" : "h-10 px-3",
   props.invalid ? "border-[var(--ui-danger)]" : "border-[var(--ui-border)]",
 ]);
 </script>

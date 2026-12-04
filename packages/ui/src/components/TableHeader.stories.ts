@@ -21,8 +21,9 @@ const meta = {
     scope: { control: "inline-radio", options: ["col", "row"] },
     numeric: { control: "boolean" },
     colspan: { control: "number" },
+    dense: { control: "boolean" },
   },
-  args: { scope: "col", numeric: false },
+  args: { scope: "col", numeric: false, dense: false },
 } satisfies Meta<typeof TableHeader>;
 
 export default meta;
@@ -49,6 +50,7 @@ export const Variants: Story = {
         <thead><TableRow><TableHeader>Month</TableHeader><TableHeader numeric>Worked</TableHeader><TableHeader numeric>Norm</TableHeader></TableRow></thead>
         <tbody>
           <TableRow><TableHeader scope="row">September</TableHeader><TableCell numeric>152:30</TableCell><TableCell numeric>155:00</TableCell></TableRow>
+          <TableRow><TableHeader scope="row" dense>October</TableHeader><TableCell dense numeric>150:00</TableCell><TableCell dense numeric>155:00</TableCell></TableRow>
         </tbody>
       </Table>
     `,

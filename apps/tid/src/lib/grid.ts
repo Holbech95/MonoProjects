@@ -1,0 +1,470 @@
+import {
+  type AbsenceEntryInput,
+  type AbsenceKind,
+  type BreakRule,
+  type ClockTime,
+  type Database,
+  clockToMinutes,
+  daySpanMinutes,
+  type Entry,
+  type EntryInput,
+  type ISODate,
+  type Minutes,
+  minutesToClock,
+  resolveBreakMinutes,
+  ruleAt,
+  segmentMinutes,
+  workEntryWorkedMinutes,
+  type Settings,
+  sortByEffectiveFrom,
+  type WorkEntryInput,
+  type WorkSegment,
+} from "@monoprojects/tid-schema";
+
+/**
+ * The grid's cell model: everything the month table does to one day's entry.
+ *
+ * These are pure functions over `EntryInput`, which is what the client edits
+ * and sends. `null` means "no live entry on that date" — the only difference
+ * between an empty row and a row that was never created.
+ */
+
+export interface GridDefaults {
+  officeId: string;
+  projectId: string;
+  taskTypeId: string | null;
+}
+
+export interface GridContext {
+  date: ISODate;
+  /** The day's norm, used to size a fresh day and to cost an absence. */
+  norm: Minutes;
+  break: BreakRule;
+  defaults: GridDefaults;
+}
+
+/**
+ * The table's editable columns, keyed by their DOM column for keyboard
+ * navigation. `Date` (0) and `Week` (1) are read-only, and an absence row puts
+ * its fraction and reason where a work row keeps its start and end.
+ */
+export type GridColumn =
+  | "start"
+  | "end"
+  | "break"
+  | "hours"
+  | "type"
+  | "project"
+  | "task"
+  | "office"
+  | "transport"
+  | "note"
+  | "fraction"
+  | "reason";
+
+const WORK_COLUMNS: Record<number, GridColumn> = {
+  2: "start",
+  3: "end",
+  4: "break",
+  5: "hours",
+  6: "type",
+  7: "project",
+  8: "task",
+  9: "office",
+  10: "transport",
+  11: "note",
+};
+
+const ABSENCE_COLUMNS: Record<number, GridColumn> = {
+  2: "fraction",
+  3: "reason",
+  6: "type",
+  11: "note",
+};
+
+export function cellColumn(index: number, kind: "work" | "absence" | null): GridColumn | null {
+  if (kind === "absence") return ABSENCE_COLUMNS[index] ?? null;
+  return WORK_COLUMNS[index] ?? null;
+}
+
+/** The settings' defaults, falling back to the first active row of each kind. */
+export function gridDefaults(database: Database): GridDefaults {
+  return {
+    projectId:
+      database.settings.defaultProjectId ??
+      database.projects.find((project) => project.active)?.id ??
+      "",
+    officeId:
+      database.settings.defaultOfficeId ??
+      database.offices.find((office) => office.active)?.id ??
+      "",
+    taskTypeId: database.settings.defaultTaskTypeId,
+  };
+}
+
+/**
+ * The break rule in force on a date. A date older than every rule falls back to
+ * the earliest one instead of throwing: the grid must still render a year that
+ * predates the current rules.
+ */
+export function breakRuleOn(settings: Settings, date: ISODate): BreakRule {
+  try {
+    return ruleAt(settings.breaks, date);
+  } catch {
+    return sortByEffectiveFrom(settings.breaks)[0]!;
+  }
+}
+
+// ── building a day ─────────────────────────────────────────
+const DAY_START = 8 * 60;
+
+/**
+ * A fresh work day sized to the norm: 08:00 plus the norm plus the default
+ * break, so `worked` lands on the norm before anyone touches a cell.
+ */
+export function blankWorkEntry(
+  context: GridContext,
+  previous: WorkEntryInput | null = null,
+): WorkEntryInput {
+  const end = context.norm > 0 ? DAY_START + context.norm + context.break.defaultMinutes : 16 * 60;
+  const start: ClockTime = minutesToClock(DAY_START);
+  const endTime = minutesToClock(end);
+  const source = previous?.segments.at(-1) ?? null;
+
+  return {
+    kind: "work",
+    date: context.date,
+    segments: [
+      {
+        order: 0,
+        officeId: source?.officeId ?? context.defaults.officeId,
+        transport: source?.transport ?? "none",
+        start,
+        end: endTime,
+        minutes: null,
+        projectId: source?.projectId ?? context.defaults.projectId,
+        taskTypeId: source?.taskTypeId ?? context.defaults.taskTypeId,
+      },
+    ],
+    breakTaken: true,
+    breakMinutes: resolveBreakMinutes(context.break, end - DAY_START, true),
+    note: "",
+  };
+}
+
+const SICK: AbsenceKind = "sick";
+
+export function blankAbsenceEntry(context: GridContext, kind: AbsenceKind): AbsenceEntryInput {
+  return {
+    kind,
+    date: context.date,
+    fraction: 1,
+    lotId: null,
+    costMinutes: context.norm,
+    sickCategory: kind === SICK ? "own" : null,
+    reason: "",
+    note: "",
+  };
+}
+
+/** Type switch. The note survives it; the times do not, by definition. */
+export function withKind(
+  entry: EntryInput | null,
+  kind: AbsenceKind | "work",
+  context: GridContext,
+): EntryInput {
+  const note = entry?.note ?? "";
+
+  if (kind === "work") {
+    if (entry?.kind === "work") return entry;
+    return { ...blankWorkEntry(context), note };
+  }
+
+  if (entry && entry.kind === kind) return entry;
+
+  const absence = blankAbsenceEntry(context, kind);
+  return { ...absence, note, reason: entry?.kind !== "work" ? (entry?.reason ?? "") : "" };
+}
+
+// ── reading and writing one cell ───────────────────────────
+function segmentOf(entry: WorkEntryInput, index: number): WorkSegment {
+  return entry.segments[Math.min(index, entry.segments.length - 1)]!;
+}
+
+function withSegment(
+  entry: WorkEntryInput,
+  index: number,
+  patch: Partial<WorkSegment>,
+): WorkEntryInput {
+  const segments = entry.segments.map((segment, at) =>
+    at === Math.min(index, entry.segments.length - 1) ? { ...segment, ...patch } : segment,
+  );
+
+  return { ...entry, segments };
+}
+
+export function readCell(entry: EntryInput | null, segment: number, column: GridColumn): unknown {
+  if (!entry) return null;
+
+  if (entry.kind !== "work") {
+    switch (column) {
+      case "type":
+        return entry.kind;
+      case "fraction":
+        return entry.fraction;
+      case "reason":
+        return entry.reason;
+      case "note":
+        return entry.note;
+      case "hours":
+        return entry.costMinutes;
+      default:
+        return null;
+    }
+  }
+
+  if (column === "break") return entry.breakMinutes;
+  if (column === "type") return "work";
+  if (column === "note") return entry.note;
+  if (column === "hours") return dayWorked(entry);
+
+  const source = segmentOf(entry, segment);
+
+  switch (column) {
+    case "start":
+      return source.start;
+    case "end":
+      return source.end;
+    case "project":
+      return source.projectId;
+    case "task":
+      return source.taskTypeId;
+    case "office":
+      return source.officeId;
+    case "transport":
+      return source.transport;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Break resolution (rule 3) after a change: an untouched day follows the rule,
+ * a day whose break was set by hand keeps the number the user chose.
+ */
+export function withBreakResolved(
+  next: WorkEntryInput,
+  previous: EntryInput | null,
+  rule: BreakRule,
+): WorkEntryInput {
+  const span = daySpanMinutes(next.segments);
+
+  if (previous?.kind !== "work") {
+    return { ...next, breakMinutes: resolveBreakMinutes(rule, span, next.breakTaken) };
+  }
+
+  const wasOverridden =
+    previous.breakMinutes !==
+    resolveBreakMinutes(rule, daySpanMinutes(previous.segments), previous.breakTaken);
+
+  if (wasOverridden) return next;
+
+  return { ...next, breakMinutes: resolveBreakMinutes(rule, span, next.breakTaken) };
+}
+
+export function writeCell(
+  entry: EntryInput | null,
+  segment: number,
+  column: GridColumn,
+  value: string | number | null,
+  context: GridContext,
+): EntryInput {
+  // Anything but "type" on an empty row starts from a day sized to the norm.
+  const current = entry ?? blankWorkEntry(context);
+
+  if (column === "type") {
+    return withKind(current, value as AbsenceKind | "work", context);
+  }
+
+  if (current.kind !== "work") {
+    const absence = current;
+
+    switch (column) {
+      case "fraction":
+        return {
+          ...absence,
+          fraction: Number(value),
+          costMinutes: Math.round(context.norm * Number(value)),
+        };
+      case "reason":
+        return { ...absence, reason: String(value ?? "") };
+      case "note":
+        return { ...absence, note: String(value ?? "") };
+      default:
+        return absence;
+    }
+  }
+
+  switch (column) {
+    case "start":
+      return settled(
+        withSegment(current, segment, { start: asTime(value), minutes: null }),
+        current,
+        context,
+      );
+    case "end":
+      return settled(
+        withSegment(current, segment, { end: asTime(value), minutes: null }),
+        current,
+        context,
+      );
+    case "hours":
+      return {
+        ...current,
+        segments: withMinutes(current.segments, segment, value as Minutes | null),
+      };
+    case "break":
+      return { ...current, breakMinutes: Number(value ?? 0) };
+    case "project":
+      return withSegment(current, segment, { projectId: String(value ?? "") });
+    case "task":
+      return withSegment(current, segment, { taskTypeId: value === null ? null : String(value) });
+    case "office":
+      return withSegment(current, segment, { officeId: String(value ?? "") });
+    case "transport":
+      return withSegment(current, segment, {
+        transport: (value ?? "none") as WorkSegment["transport"],
+      });
+    case "note":
+      return { ...current, note: String(value ?? "") };
+    default:
+      return current;
+  }
+}
+
+function asTime(value: unknown): ClockTime | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+function withMinutes(
+  segments: WorkSegment[],
+  index: number,
+  minutes: Minutes | null,
+): WorkSegment[] {
+  const at = Math.min(index, segments.length - 1);
+  return segments.map((segment, position) => (position === at ? { ...segment, minutes } : segment));
+}
+
+/** Re-resolve the break after a time change, keeping a manual override. */
+function settled(
+  next: WorkEntryInput,
+  previous: WorkEntryInput,
+  context: GridContext,
+): WorkEntryInput {
+  return withBreakResolved(next, previous, context.break);
+}
+
+// ── segments ───────────────────────────────────────────────
+export function addSegment(entry: WorkEntryInput, index: number): WorkEntryInput {
+  if (entry.segments.length >= 4) return entry;
+
+  const at = Math.min(index, entry.segments.length - 1);
+  const source = entry.segments[at]!;
+  const others = entry.segments.filter((_, position) => position !== at);
+
+  // Split the chosen segment down the middle so the day's total is unchanged
+  // and the new row is the other half of it, ready to edit.
+  if (source.start !== null && source.end !== null) {
+    const start = clockToMinutes(source.start) ?? 0;
+    const end = clockToMinutes(source.end) ?? 0;
+    const span = (end - start + 1440) % 1440;
+    const middle = start + Math.round(span / 30) * 15;
+
+    const first: WorkSegment = { ...source, end: minutesToClock(middle) };
+    const second: WorkSegment = { ...source, start: minutesToClock(middle), end: source.end };
+
+    return renumber({
+      ...entry,
+      segments: [...others.slice(0, at), first, second, ...others.slice(at)],
+    });
+  }
+
+  const copy: WorkSegment = { ...source, start: null, end: null, minutes: source.minutes ?? 60 };
+  return renumber({ ...entry, segments: [...others.slice(0, at), copy, ...others.slice(at)] });
+}
+
+export function removeSegment(entry: WorkEntryInput, index: number): WorkEntryInput | null {
+  if (entry.segments.length <= 1) return null;
+
+  return renumber({
+    ...entry,
+    segments: entry.segments.filter((_, position) => position !== index),
+  });
+}
+
+function renumber(entry: WorkEntryInput): WorkEntryInput {
+  return { ...entry, segments: entry.segments.map((segment, order) => ({ ...segment, order })) };
+}
+
+// ── derived values for the row ─────────────────────────────
+/** Rule 2, straight from the schema package — the grid never re-implements it. */
+export function dayWorked(entry: WorkEntryInput): Minutes {
+  return workEntryWorkedMinutes(entry);
+}
+
+export function segmentWorked(entry: WorkEntryInput, index: number): Minutes {
+  return segmentMinutes(segmentOf(entry, index));
+}
+
+/** `+1` marker: does a second segment carry a different project, task or office? */
+export function segmentsDiffer(
+  entry: WorkEntryInput,
+  key: "projectId" | "taskTypeId" | "officeId",
+): boolean {
+  const [first, ...rest] = entry.segments;
+  if (!first) return false;
+
+  return rest.some((segment) => segment[key] !== first[key]);
+}
+
+// ── wire conversion ────────────────────────────────────────
+/** Server entry → editable input. The four owned fields never travel back. */
+export function toEntryInput(entry: Entry): EntryInput {
+  if (entry.kind === "work") {
+    return {
+      kind: "work",
+      date: entry.date,
+      segments: entry.segments.map((segment) => ({ ...segment })),
+      breakTaken: entry.breakTaken,
+      breakMinutes: entry.breakMinutes,
+      note: entry.note,
+    };
+  }
+
+  return {
+    kind: entry.kind,
+    date: entry.date,
+    fraction: entry.fraction,
+    lotId: entry.lotId,
+    costMinutes: entry.costMinutes,
+    sickCategory: entry.sickCategory,
+    reason: entry.reason,
+    note: entry.note,
+  };
+}
+
+/** Key-order-insensitive, so "unchanged" really means unchanged. */
+export function canonical(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`).join(",")}}`;
+}
+
+export function sameInput(left: EntryInput | null, right: EntryInput | null): boolean {
+  return canonical(left) === canonical(right);
+}

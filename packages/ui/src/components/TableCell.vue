@@ -3,16 +3,17 @@ withDefaults(
   defineProps<{
     numeric?: boolean;
     colspan?: number;
+    dense?: boolean;
   }>(),
-  { numeric: false, colspan: undefined },
+  { numeric: false, colspan: undefined, dense: false },
 );
 </script>
 
 <template>
   <td
     :colspan="colspan"
-    class="px-3 py-2 align-top"
-    :class="numeric ? 'text-right tabular-nums' : ''"
+    class="align-top"
+    :class="[dense ? 'px-2 py-1' : 'px-3 py-2', numeric ? 'text-right tabular-nums' : '']"
   >
     <slot />
   </td>

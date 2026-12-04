@@ -4,8 +4,9 @@ withDefaults(
     scope?: "col" | "row";
     numeric?: boolean;
     colspan?: number;
+    dense?: boolean;
   }>(),
-  { scope: "col", numeric: false, colspan: undefined },
+  { scope: "col", numeric: false, colspan: undefined, dense: false },
 );
 </script>
 
@@ -13,8 +14,8 @@ withDefaults(
   <th
     :scope="scope"
     :colspan="colspan"
-    class="border-b border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-[var(--ui-muted)]"
-    :class="numeric ? 'text-right' : ''"
+    class="border-b border-[var(--ui-border)] bg-[var(--ui-bg)] text-left text-xs font-semibold uppercase tracking-wide text-[var(--ui-muted)]"
+    :class="[dense ? 'px-2 py-1' : 'px-3 py-2', numeric ? 'text-right' : '']"
   >
     <slot />
   </th>

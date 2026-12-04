@@ -27,8 +27,18 @@ const meta = {
     name: { control: "text" },
     placeholder: { control: "text" },
     disabled: { control: "boolean" },
+    dense: { control: "boolean" },
+    createLabel: { control: "text" },
+    ariaLabel: { control: "text" },
   },
-  args: { options: OFFICES, placeholder: "Select an office", disabled: false },
+  args: {
+    options: OFFICES,
+    placeholder: "Select an office",
+    disabled: false,
+    dense: false,
+    createLabel: undefined,
+    ariaLabel: undefined,
+  },
 } satisfies Meta<typeof Select>;
 
 export default meta;
@@ -58,6 +68,31 @@ export const Variants: Story = {
         <Select v-model="empty" :options="OFFICES" placeholder="Nothing selected" />
         <Select v-model="office" :options="OFFICES" />
         <Select :model-value="null" :options="OFFICES" disabled />
+        <Select v-model="office" :options="OFFICES" dense />
+      </div>
+    `,
+  }),
+};
+
+export const WithCreate: Story = {
+  render: (args) => ({
+    components: { Select },
+    setup() {
+      const value = ref<string | null>(null);
+      const created = ref(0);
+      return { args, value, created };
+    },
+    template: `
+      <div class="flex max-w-64 flex-col gap-2">
+        <Select
+          v-bind="args"
+          v-model="value"
+          :options="args.options"
+          create-label="New project"
+          placeholder="Project"
+          @create="created += 1"
+        />
+        <p class="text-sm text-[var(--ui-muted)]">create emitted {{ created }}×</p>
       </div>
     `,
   }),

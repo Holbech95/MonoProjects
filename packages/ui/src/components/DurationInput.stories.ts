@@ -23,8 +23,18 @@ const meta = {
     placeholder: { control: "text" },
     disabled: { control: "boolean" },
     invalid: { control: "boolean" },
+    dense: { control: "boolean" },
+    ariaLabel: { control: "text" },
   },
-  args: { min: 0, max: 1440, placeholder: "7:30", disabled: false, invalid: false },
+  args: {
+    min: 0,
+    max: 1440,
+    placeholder: "7:30",
+    disabled: false,
+    invalid: false,
+    dense: false,
+    ariaLabel: undefined,
+  },
 } satisfies Meta<typeof DurationInput>;
 
 export default meta;
@@ -59,6 +69,7 @@ export const Variants: Story = {
         <DurationInput v-model="empty" />
         <DurationInput :model-value="450" :invalid="true" />
         <DurationInput :model-value="450" disabled />
+        <DurationInput :model-value="30" dense />
       </div>
     `,
   }),

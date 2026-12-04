@@ -20,8 +20,9 @@ const meta = {
     name: { control: "text" },
     disabled: { control: "boolean" },
     invalid: { control: "boolean" },
+    dense: { control: "boolean" },
   },
-  args: { disabled: false, invalid: false },
+  args: { disabled: false, invalid: false, dense: false },
 } satisfies Meta<typeof TimeInput>;
 
 export default meta;
@@ -51,6 +52,7 @@ export const Variants: Story = {
         <TimeInput v-model="empty" />
         <TimeInput v-model="evening" />
         <TimeInput :model-value="null" disabled />
+        <TimeInput v-model="evening" dense />
       </div>
     `,
   }),

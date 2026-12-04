@@ -23,8 +23,9 @@ const meta = {
     autocomplete: { control: "text" },
     disabled: { control: "boolean" },
     invalid: { control: "boolean" },
+    dense: { control: "boolean" },
   },
-  args: { placeholder: "Add a note", disabled: false, invalid: false },
+  args: { placeholder: "Add a note", disabled: false, invalid: false, dense: false },
 } satisfies Meta<typeof TextInput>;
 
 export default meta;
@@ -54,6 +55,7 @@ export const Variants: Story = {
         <TextInput v-model="filled" />
         <TextInput v-model="invalid" invalid />
         <TextInput model-value="Read only" disabled />
+        <TextInput model-value="Dense" dense />
       </div>
     `,
   }),

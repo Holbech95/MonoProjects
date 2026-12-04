@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectViewport,
 } from "reka-ui";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 const model = defineModel<string | null>({ default: null });
 
@@ -21,25 +21,51 @@ const props = withDefaults(
     name?: string;
     placeholder?: string;
     disabled?: boolean;
+    dense?: boolean;
+    /** Adds a last row that emits `create` instead of choosing an option. */
+    createLabel?: string;
+    /** The trigger has no visible label in a dense cell; this names it. */
+    ariaLabel?: string;
   }>(),
-  { id: undefined, name: undefined, placeholder: "Select…", disabled: false },
+  {
+    id: undefined,
+    name: undefined,
+    placeholder: "Select…",
+    disabled: false,
+    dense: false,
+    createLabel: undefined,
+    ariaLabel: undefined,
+  },
 );
+
+const emit = defineEmits<{ create: [] }>();
+
+const open = ref(false);
 
 // Reka's SelectValue reads the label off mounted items, which only exist while
 // the menu is open, so the trigger label is resolved from `options` instead.
 const selectedLabel = computed(
   () => props.options.find((option) => option.value === model.value)?.label ?? props.placeholder,
 );
+
+function create() {
+  open.value = false;
+  emit("create");
+}
 </script>
 
 <template>
-  <SelectRoot v-model="model" :disabled="disabled" :name="name">
+  <SelectRoot v-model="model" v-model:open="open" :disabled="disabled" :name="name">
     <SelectTrigger
       :id="id"
-      class="flex h-10 w-full items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 text-left text-sm text-[var(--ui-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+      :aria-label="ariaLabel"
+      class="flex w-full items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 text-left text-sm text-[var(--ui-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+      :class="dense ? 'h-8 px-1.5' : 'h-10'"
     >
-      <span :class="model === null ? 'text-[var(--ui-muted)]' : ''">{{ selectedLabel }}</span>
-      <SelectIcon class="text-[var(--ui-muted)]">
+      <span class="truncate" :class="model === null ? 'text-[var(--ui-muted)]' : ''">
+        {{ selectedLabel }}
+      </span>
+      <SelectIcon class="shrink-0 text-[var(--ui-muted)]">
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
         </svg>
@@ -65,6 +91,14 @@ const selectedLabel = computed(
               </svg>
             </SelectItemIndicator>
           </SelectItem>
+          <button
+            v-if="createLabel"
+            type="button"
+            class="mt-1 flex w-full items-center gap-1 border-t border-[var(--ui-border)] px-2 pt-2 pb-1 text-left text-sm font-medium text-[var(--ui-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)]"
+            @click="create"
+          >
+            <span aria-hidden="true">＋</span>{{ createLabel }}
+          </button>
         </SelectViewport>
       </SelectContent>
     </SelectPortal>

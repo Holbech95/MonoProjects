@@ -30,3 +30,32 @@ export type { DatabaseDriftCheck } from "./schemas.ts";
 export { createEmptyDatabase } from "./defaults.ts";
 export { ruleAt, sortByEffectiveFrom } from "./rules.ts";
 export type { EffectiveDated } from "./rules.ts";
+export {
+  addDays,
+  eachDate,
+  isISODate,
+  isoWeek,
+  monthBounds,
+  monthGridRange,
+  parseISODate,
+  startOfISOWeek,
+  toISODate,
+  weekdayOf,
+} from "./calendar.ts";
+export type { IsoWeek } from "./calendar.ts";
+export {
+  absenceCreditMinutes,
+  clockToMinutes,
+  dayNormMinutes,
+  daySpanMinutes,
+  dayTotals,
+  entryWorkedMinutes,
+  formatMinutes,
+  minutesToClock,
+  resolveBreakMinutes,
+  segmentMinutes,
+  spanMinutes,
+  sumTotals,
+  workEntryWorkedMinutes,
+} from "./entry-math.ts";
+export type { DayTotals } from "./entry-math.ts";

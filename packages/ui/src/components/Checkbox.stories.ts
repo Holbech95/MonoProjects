@@ -19,6 +19,7 @@ const meta = {
     label: { control: "text" },
     disabled: { control: "boolean" },
     id: { control: "text" },
+    ariaLabel: { control: "text" },
   },
   args: { label: "Break taken", disabled: false },
 } satisfies Meta<typeof Checkbox>;
@@ -51,6 +52,7 @@ export const Variants: Story = {
         <Checkbox v-model="unchecked" label="Travel relevant" />
         <Checkbox :model-value="false" label="Disabled" disabled />
         <Checkbox :model-value="true" />
+        <Checkbox :model-value="true" aria-label="Break taken on 1 September" />
       </div>
     `,
   }),

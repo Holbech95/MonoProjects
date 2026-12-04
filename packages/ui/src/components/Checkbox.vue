@@ -9,8 +9,10 @@ withDefaults(
     id?: string;
     label?: string;
     disabled?: boolean;
+    /** For a checkbox whose label is the column header, not visible text. */
+    ariaLabel?: string;
   }>(),
-  { id: undefined, label: "", disabled: false },
+  { id: undefined, label: "", disabled: false, ariaLabel: undefined },
 );
 
 const fallbackId = useId();
@@ -22,6 +24,7 @@ const fallbackId = useId();
       :id="id ?? fallbackId"
       v-model="model"
       :disabled="disabled"
+      :aria-label="ariaLabel"
       class="flex h-4 w-4 shrink-0 items-center justify-center rounded-[calc(var(--ui-radius)*0.5)] border border-[var(--ui-border)] bg-[var(--ui-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] data-[state=checked]:border-[var(--ui-accent)] data-[state=checked]:bg-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
     >
       <CheckboxIndicator class="text-[var(--ui-accent-fg)]">

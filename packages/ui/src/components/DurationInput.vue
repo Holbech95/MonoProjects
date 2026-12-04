@@ -12,6 +12,9 @@ const props = withDefaults(
     placeholder?: string;
     disabled?: boolean;
     invalid?: boolean;
+    dense?: boolean;
+    /** The input has no visible label in a dense cell; this names it. */
+    ariaLabel?: string;
   }>(),
   {
     id: undefined,
@@ -21,6 +24,8 @@ const props = withDefaults(
     placeholder: "7:30",
     disabled: false,
     invalid: false,
+    dense: false,
+    ariaLabel: undefined,
   },
 );
 
@@ -99,7 +104,8 @@ function onBlur() {
 }
 
 const classes = computed(() => [
-  "h-10 w-full rounded-[var(--ui-radius)] border bg-[var(--ui-surface)] px-3 text-sm text-[var(--ui-fg)] placeholder:text-[var(--ui-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60",
+  "w-full rounded-[var(--ui-radius)] border bg-[var(--ui-surface)] text-sm text-[var(--ui-fg)] placeholder:text-[var(--ui-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60",
+  props.dense ? "h-8 px-1.5" : "h-10 px-3",
   showProblem.value ? "border-[var(--ui-danger)]" : "border-[var(--ui-border)]",
 ]);
 </script>
@@ -115,6 +121,7 @@ const classes = computed(() => [
       :value="text"
       :placeholder="placeholder"
       :disabled="disabled"
+      :aria-label="ariaLabel"
       :aria-invalid="showProblem ? true : undefined"
       :class="classes"
       @input="onInput"

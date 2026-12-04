@@ -9,12 +9,15 @@ const props = withDefaults(
     name?: string;
     disabled?: boolean;
     invalid?: boolean;
+    /** Fits a table cell: shorter, tighter padding, same behaviour. */
+    dense?: boolean;
   }>(),
-  { id: undefined, name: undefined, disabled: false, invalid: false },
+  { id: undefined, name: undefined, disabled: false, invalid: false, dense: false },
 );
 
 const classes = computed(() => [
-  "h-10 w-full rounded-[var(--ui-radius)] border bg-[var(--ui-surface)] px-3 text-sm text-[var(--ui-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60",
+  "w-full rounded-[var(--ui-radius)] border bg-[var(--ui-surface)] text-sm text-[var(--ui-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60",
+  props.dense ? "h-8 px-1.5" : "h-10 px-3",
   props.invalid ? "border-[var(--ui-danger)]" : "border-[var(--ui-border)]",
 ]);
 

@@ -19,8 +19,9 @@ const meta = {
   argTypes: {
     numeric: { control: "boolean" },
     colspan: { control: "number" },
+    dense: { control: "boolean" },
   },
-  args: { numeric: false },
+  args: { numeric: false, dense: false },
 } satisfies Meta<typeof TableCell>;
 
 export default meta;
@@ -42,6 +43,7 @@ export const Variants: Story = {
         <tbody>
           <TableRow><TableCell>Primary office</TableCell><TableCell numeric>7:30</TableCell><TableCell numeric>−0:30</TableCell></TableRow>
           <TableRow><TableCell colspan="3">Spans all three columns</TableCell></TableRow>
+          <TableRow><TableCell dense>Dense cell</TableCell><TableCell dense numeric>7:30</TableCell><TableCell dense>One line high</TableCell></TableRow>
         </tbody>
       </Table>
     `,

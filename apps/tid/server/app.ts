@@ -14,6 +14,7 @@ import { Hono, type Context } from "hono";
 import { ZodError, type ZodType, type z } from "zod";
 
 import { ApiError, describeZodError } from "./errors.ts";
+import { registerEntries } from "./entries.ts";
 import {
   holidayCreateSchema,
   holidayPatchSchema,
@@ -412,6 +413,9 @@ export function createApi(): TidApi {
       }
     },
   });
+
+  // ── entries ──────────────────────────────────────────────
+  registerEntries(app, context);
 
   return { app, mode, dataDir };
 }

@@ -1,10 +1,14 @@
 import {
+  absenceKindSchema,
   breakRuleSchema,
   flexResetSchema,
   isoDateSchema,
   normRuleSchema,
   officeKindSchema,
+  sickCategorySchema,
+  transportSchema,
   vacationConfigSchema,
+  type EntryInput,
   type SettingsPatch,
 } from "@monoprojects/tid-schema";
 import { z } from "zod";
@@ -87,6 +91,76 @@ export const holidayCreateSchema = z.object({
 });
 
 export const holidayPatchSchema = z.object(holidayFields).partial();
+
+// ── entries ────────────────────────────────────────────────
+// A day is replaced wholesale, never patched field by field: the grid owns the
+// whole row, and half an entry (times without a break, a segment without its
+// project) is not a state it can render. The server therefore validates the
+// complete input and keeps `id`, the timestamps and `deletedAt` for itself.
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time as HH:MM");
+
+const segmentFields = {
+  order: z.number().int().min(0).max(3),
+  officeId: z.string().min(1),
+  transport: transportSchema,
+  start: clockTime.nullable(),
+  end: clockTime.nullable(),
+  minutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .nullable(),
+  projectId: z.string().min(1),
+  taskTypeId: z.string().min(1).nullable(),
+};
+
+const FRACTIONS = [0.25, 0.5, 0.75, 1];
+
+const absenceFields = {
+  date: isoDateSchema,
+  fraction: z.number().refine((value) => FRACTIONS.includes(value), "Use 0.25, 0.5, 0.75 or 1"),
+  lotId: z.string().min(1).nullable(),
+  costMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60),
+  sickCategory: sickCategorySchema.nullable(),
+  reason: z.string().trim().max(500),
+  note: z.string().max(2000),
+};
+
+export const entryInputSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("work"),
+    date: isoDateSchema,
+    segments: z
+      .array(z.object(segmentFields))
+      .min(1, "A work day needs at least one segment")
+      .max(4, "A day has at most four segments"),
+    breakTaken: z.boolean(),
+    breakMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .max(24 * 60),
+    note: z.string().max(2000),
+  }),
+  z.object({
+    kind: absenceKindSchema,
+    ...absenceFields,
+  }),
+]);
+
+/**
+ * The wire payload and the shared `EntryInput` must stay one shape, so the app
+ * cannot send a field the server drops (or the server demand one the app omits).
+ */
+export type EntryInputDriftCheck = [
+  Assert<z.infer<typeof entryInputSchema> extends EntryInput ? true : false>,
+  Assert<EntryInput extends z.infer<typeof entryInputSchema> ? true : false>,
+];
 
 // ── settings ───────────────────────────────────────────────
 const vacationPatchSchema = vacationConfigSchema

@@ -84,6 +84,14 @@ export interface AbsenceEntry {
 
 export type Entry = WorkEntry | AbsenceEntry;
 
+/**
+ * What a client sends to create or replace a day's entry. The server owns `id`,
+ * the three timestamps and the soft-delete mark, so they are never on the wire.
+ */
+export type WorkEntryInput = Omit<WorkEntry, "id" | "createdAt" | "updatedAt" | "deletedAt">;
+export type AbsenceEntryInput = Omit<AbsenceEntry, "id" | "createdAt" | "updatedAt" | "deletedAt">;
+export type EntryInput = WorkEntryInput | AbsenceEntryInput;
+
 // ── settings ───────────────────────────────────────────────
 export interface NormRule {
   effectiveFrom: ISODate;

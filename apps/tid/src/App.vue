@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
-import { RouterLink, RouterView } from "vue-router";
+import { RouterLink, RouterView, useRoute } from "vue-router";
 
 import { Badge, Button } from "@monoprojects/ui";
 
@@ -8,12 +8,15 @@ import { useDatabaseStore } from "./stores/db";
 import { colourMode, cycleColourMode } from "./theme";
 
 const store = useDatabaseStore();
+const route = useRoute();
 
 const now = new Date();
 const monthLink = `/month/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
 const yearLink = `/year/${now.getFullYear()}`;
 
 const isMock = computed(() => store.mode === "mock");
+// The month grid is thirteen columns wide; the other screens stay a column.
+const wide = computed(() => route.meta.wide === true);
 const modeLabel = computed(
   () => ({ system: "System", light: "Light", dark: "Dark" })[colourMode.value],
 );
@@ -61,7 +64,7 @@ onMounted(() => {
         </div>
       </div>
     </header>
-    <main class="mx-auto max-w-5xl px-6 py-8">
+    <main class="mx-auto px-6 py-8" :class="wide ? 'max-w-[1600px]' : 'max-w-5xl'">
       <RouterView />
     </main>
   </div>

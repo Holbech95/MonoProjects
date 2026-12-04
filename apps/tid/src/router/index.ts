@@ -12,8 +12,8 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", name: "home", component: HomeView },
-    { path: "/month/:year/:month", name: "month", component: MonthView },
-    { path: "/week/:year/:week", name: "week", component: WeekView },
+    { path: "/month/:year/:month", name: "month", component: MonthView, meta: { wide: true } },
+    { path: "/week/:year/:week", name: "week", component: WeekView, meta: { wide: true } },
     { path: "/year/:year", name: "year", component: YearView },
     { path: "/vacation", name: "vacation", component: VacationView },
     { path: "/skat", name: "skat", component: SkatView },

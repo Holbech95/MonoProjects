@@ -1,7 +1,10 @@
 import type {
   Database,
+  Entry,
+  EntryInput,
   Holiday,
   HolidayInput,
+  ISODate,
   Office,
   OfficeInput,
   Project,
@@ -14,6 +17,8 @@ import type {
 import { defineStore } from "pinia";
 
 export type {
+  Entry,
+  EntryInput,
   HolidayInput,
   OfficeInput,
   ProjectInput,
@@ -76,6 +81,59 @@ export const useDatabaseStore = defineStore("database", {
       const { settings } = await request<{ settings: Settings }>("PUT", "/api/settings", patch);
 
       if (this.database) this.database.settings = settings;
+    },
+
+    // ── entries ────────────────────────────────────────────
+    /** The one live entry for a date, if any. Soft-deleted rows never count. */
+    liveEntry(date: ISODate): Entry | null {
+      return (
+        this.database?.entries.find((entry) => entry.date === date && entry.deletedAt === null) ??
+        null
+      );
+    },
+
+    async createEntry(input: EntryInput) {
+      const { entry } = await request<{ entry: Entry }>("POST", "/api/entries", input);
+
+      if (this.database) this.database.entries.push(entry);
+
+      return entry;
+    },
+
+    async patchEntry(date: ISODate, input: EntryInput) {
+      const { entry } = await request<{ entry: Entry }>("PATCH", `/api/entries/${date}`, input);
+
+      if (this.database) {
+        this.database.entries = this.database.entries.map((row) =>
+          row.id === entry.id ? entry : row,
+        );
+      }
+
+      return entry;
+    },
+
+    async deleteEntry(id: string) {
+      const { entry } = await request<{ entry: Entry }>("DELETE", `/api/entries/${id}`);
+
+      if (this.database) {
+        this.database.entries = this.database.entries.map((row) =>
+          row.id === entry.id ? entry : row,
+        );
+      }
+
+      return entry;
+    },
+
+    async restoreEntry(id: string) {
+      const { entry } = await request<{ entry: Entry }>("POST", `/api/entries/${id}/restore`);
+
+      if (this.database) {
+        this.database.entries = this.database.entries.map((row) =>
+          row.id === entry.id ? entry : row,
+        );
+      }
+
+      return entry;
     },
 
     // ── offices ────────────────────────────────────────────
