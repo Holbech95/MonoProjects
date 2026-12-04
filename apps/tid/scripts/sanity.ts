@@ -10,27 +10,18 @@
  * so it can run against the mock fixture, and it recomputes everything from the
  * stored JSON through `src/lib/calc.ts` — the same functions the app renders.
  */
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 
-import {
-  databaseSchema,
-  type Database,
-  formatMinutes,
-  type ISODate,
-} from "@monoprojects/tid-schema";
+import { type Database, formatMinutes } from "@monoprojects/tid-schema";
 
+import { databasePath, readDatabase, resolveDataDir } from "../server/store.ts";
 import {
   monthSummary,
   vacationStatus,
   vacationWindowSummary,
   vacationYearContaining,
 } from "../src/lib/calc.ts";
-import { formatDays } from "../src/lib/format.ts";
-
-const scriptDir = dirname(fileURLToPath(import.meta.url));
-const appRoot = resolve(scriptDir, "..");
+import { formatDays, localToday } from "../src/lib/format.ts";
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(name);
@@ -41,35 +32,18 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-function localToday(): ISODate {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-}
-
 const mode = process.env.TID_MODE === "mock" ? "mock" : "real";
-const dataDir = process.env.TID_DATA_DIR
-  ? resolve(process.cwd(), process.env.TID_DATA_DIR)
-  : join(appRoot, mode === "mock" ? "data-mock" : "data");
-const path = join(dataDir, "db.json");
+// The same resolver the server uses: the mock/real path guard runs before
+// anything is opened, so this tool cannot read the wrong year by accident.
+const dataDir = resolveDataDir(mode);
+const path = databasePath(dataDir);
 
-let raw: unknown;
-
-try {
-  raw = JSON.parse(readFileSync(path, "utf8"));
-} catch (error) {
-  console.error(`tid sanity: cannot read ${path}: ${(error as Error).message}`);
+if (!existsSync(path)) {
+  console.error(`tid sanity: no database at ${path}. Seed it first.`);
   process.exit(1);
 }
 
-const parsed = databaseSchema.safeParse(raw);
-
-if (!parsed.success) {
-  console.error(`tid sanity: ${path} does not match the schema:`);
-  console.error(JSON.stringify(parsed.error.issues, null, 2));
-  process.exit(1);
-}
-
-const db = parsed.data as Database;
+const db: Database = readDatabase(dataDir, mode);
 const asOf = argValue("--as-of") ?? localToday();
 
 const positional: string[] = [];

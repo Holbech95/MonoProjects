@@ -4,6 +4,7 @@ import {
   addDays,
   type Database,
   type ISODate,
+  type VacationClosePreview,
   type VacationConfig,
   type VacationLot,
   type VacationYear,
@@ -288,16 +289,7 @@ export function resolveLotId(db: Database, date: ISODate, requested: string | nu
   );
 }
 
-export interface ClosePreview {
-  year: VacationYear;
-  next: WindowSpec;
-  statutoryLeftoverDays: number;
-  proposedCarriedDays: number;
-  forfeitedDays: number;
-  flexBalanceMinutes: number;
-  alreadyClosed: boolean;
-  carriedLotId: string;
-}
+export type ClosePreview = VacationClosePreview;
 
 function roundDays(value: number): number {
   return Number(value.toFixed(4));
@@ -310,6 +302,13 @@ export function closePreview(db: Database, yearId: string, today: ISODate): Clos
     throw new ApiError(404, `No vacation year with id ${yearId}.`);
   }
 
+  if (year.startsOn > today) {
+    throw new ApiError(
+      409,
+      `The ${yearId} vacation year starts on ${year.startsOn}; there is nothing to close yet.`,
+    );
+  }
+
   const next = nextWindow(db, yearId);
 
   if (!next) {
@@ -317,7 +316,11 @@ export function closePreview(db: Database, yearId: string, today: ISODate): Clos
   }
 
   const status = vacationStatus(db, yearId, today);
-  const statutoryLeftoverDays = Math.max(0, status.statutoryRemainingDays);
+  // Every day still on any of the window's lots dies at the close; the carry
+  // rescues only statutory days, so special and carried leftovers are forfeited
+  // too and must not disappear without a number.
+  const expiringDays = roundDays(Math.max(0, status.remainingDays));
+  const statutoryLeftoverDays = roundDays(Math.max(0, status.statutoryRemainingDays));
   const proposedCarriedDays = roundDays(
     Math.min(statutoryLeftoverDays, db.settings.vacation.carryOverMaxDays),
   );
@@ -325,9 +328,10 @@ export function closePreview(db: Database, yearId: string, today: ISODate): Clos
   return {
     year,
     next,
-    statutoryLeftoverDays: roundDays(statutoryLeftoverDays),
+    expiringDays,
+    statutoryLeftoverDays,
     proposedCarriedDays,
-    forfeitedDays: roundDays(statutoryLeftoverDays - proposedCarriedDays),
+    forfeitedDays: roundDays(Math.max(0, expiringDays - proposedCarriedDays)),
     flexBalanceMinutes: flexBalance(db, today),
     alreadyClosed: year.closedAt !== null,
     carriedLotId: `lot-${next.id}-carried-${yearId}`,

@@ -5,6 +5,8 @@ import {
   Button,
   Card,
   EmptyState,
+  Notice,
+  Select,
   Table,
   TableCell,
   TableHeader,
@@ -16,12 +18,14 @@ import { computed, ref, watch } from "vue";
 import YearCloseDialog from "../components/vacation/YearCloseDialog.vue";
 import { vacationStatus, vacationYearContaining } from "../lib/calc";
 import { formatDate, formatDays, localToday } from "../lib/format";
+import { toEntryInput } from "../lib/grid";
 import { useDatabaseStore } from "../stores/db";
 
 const store = useDatabaseStore();
 const today = localToday();
 const selectedId = ref("");
 const closeOpen = ref(false);
+const overrideError = ref("");
 
 const db = computed(() => store.database);
 
@@ -63,7 +67,10 @@ interface SpendRow {
   costMinutes: number;
   note: string;
   lot: string;
+  lotId: string | null;
+  lotOptions: { value: string; label: string }[];
   yearId: string;
+  entry: AbsenceEntry;
 }
 
 /** Every vacation and special booking, newest first — one row per day spent. */
@@ -79,6 +86,13 @@ const history = computed<SpendRow[]>(() => {
     )
     .map((entry) => {
       const lot = entry.lotId === null ? null : (lots.get(entry.lotId) ?? null);
+      // A manual override may only point at a lot in the window that covers
+      // this day, which is what the server checks too.
+      const window = vacationYearContaining(db.value!, entry.date);
+      const lotOptions = db
+        .value!.vacationLots.filter((row) => row.yearId === window?.id)
+        .sort((left, right) => left.id.localeCompare(right.id))
+        .map((row) => ({ value: row.id, label: `${row.label} · ${row.yearId}` }));
 
       return {
         date: entry.date,
@@ -87,11 +101,28 @@ const history = computed<SpendRow[]>(() => {
         costMinutes: entry.costMinutes,
         note: entry.note,
         lot: lot?.label ?? "Unassigned",
+        lotId: entry.lotId,
+        lotOptions,
         yearId: lot?.yearId ?? "—",
+        entry,
       };
     })
     .sort((left, right) => right.date.localeCompare(left.date));
 });
+
+/** Store a manual lot override; `null` lets the server resolve it again. */
+async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
+  overrideError.value = "";
+  const input = toEntryInput(row.entry);
+
+  if (input.kind === "work") return;
+
+  try {
+    await store.patchEntry(row.date, { ...input, lotId });
+  } catch (cause) {
+    overrideError.value = (cause as Error).message;
+  }
+}
 </script>
 
 <template>
@@ -105,7 +136,7 @@ const history = computed<SpendRow[]>(() => {
         </p>
       </div>
       <Button
-        v-if="active"
+        v-if="active && active.startsOn <= today"
         variant="secondary"
         size="sm"
         :disabled="active.closedAt !== null"
@@ -124,11 +155,7 @@ const history = computed<SpendRow[]>(() => {
     />
 
     <template v-else-if="db && active && status">
-      <Tabs v-if="tabs.length > 0" v-model="selectedId" :tabs="tabs" aria-label="Vacation years">
-        <template v-for="tab in tabs" :key="tab.value" #[tab.value]>
-          <span />
-        </template>
-      </Tabs>
+      <Tabs v-if="tabs.length > 0" v-model="selectedId" :tabs="tabs" aria-label="Vacation years" />
 
       <Card :title="`Vacation year ${active.id}`">
         <template #header>
@@ -202,10 +229,11 @@ const history = computed<SpendRow[]>(() => {
               <TableCell numeric>{{ formatDays(row.scheduledDays) }}</TableCell>
               <TableCell numeric>{{ formatDays(row.remainingDays) }}</TableCell>
               <TableCell>
-                <span :class="row.expired ? 'text-[var(--ui-muted)]' : ''">
+                <span :class="row.expired || row.closed ? 'text-[var(--ui-muted)]' : ''">
                   {{ formatDate(row.lot.expiresOn) }}
                 </span>
-                <Badge v-if="row.expired" tone="neutral">expired</Badge>
+                <Badge v-if="row.closed" tone="neutral">closed</Badge>
+                <Badge v-else-if="row.expired" tone="neutral">expired</Badge>
               </TableCell>
             </TableRow>
           </tbody>
@@ -241,33 +269,47 @@ const history = computed<SpendRow[]>(() => {
           No vacation or special days booked yet.
         </p>
 
-        <Table v-else>
-          <thead>
-            <TableRow>
-              <TableHeader>Date</TableHeader>
-              <TableHeader>Type</TableHeader>
-              <TableHeader>Year</TableHeader>
-              <TableHeader>Lot</TableHeader>
-              <TableHeader numeric>Days</TableHeader>
-              <TableHeader numeric>Cost</TableHeader>
-              <TableHeader>Note</TableHeader>
-            </TableRow>
-          </thead>
-          <tbody>
-            <TableRow v-for="row in history" :key="`${row.date}-${row.kind}`">
-              <TableCell>{{ formatDate(row.date) }}</TableCell>
-              <TableCell>{{ row.kind === "special_leave" ? "special leave" : row.kind }}</TableCell>
-              <TableCell>{{ row.yearId }}</TableCell>
-              <TableCell>{{ row.lot }}</TableCell>
-              <TableCell numeric>{{ formatDays(row.days) }}</TableCell>
-              <TableCell numeric>{{ formatMinutes(row.costMinutes) }}</TableCell>
-              <TableCell>{{ row.note }}</TableCell>
-            </TableRow>
-          </tbody>
-        </Table>
+        <template v-else>
+          <Notice v-if="overrideError" tone="danger" :message="overrideError" class="mb-3" />
+
+          <Table>
+            <thead>
+              <TableRow>
+                <TableHeader>Date</TableHeader>
+                <TableHeader>Type</TableHeader>
+                <TableHeader>Year</TableHeader>
+                <TableHeader>Lot</TableHeader>
+                <TableHeader numeric>Days</TableHeader>
+                <TableHeader numeric>Cost</TableHeader>
+                <TableHeader>Note</TableHeader>
+              </TableRow>
+            </thead>
+            <tbody>
+              <TableRow v-for="row in history" :key="`${row.date}-${row.kind}`">
+                <TableCell>{{ formatDate(row.date) }}</TableCell>
+                <TableCell>{{
+                  row.kind === "special_leave" ? "special leave" : row.kind
+                }}</TableCell>
+                <TableCell>{{ row.yearId }}</TableCell>
+                <TableCell>
+                  <Select
+                    :model-value="row.lotId"
+                    :options="row.lotOptions"
+                    dense
+                    :aria-label="`Lot for ${row.date}`"
+                    @update:model-value="reassign(row, $event)"
+                  />
+                </TableCell>
+                <TableCell numeric>{{ formatDays(row.days) }}</TableCell>
+                <TableCell numeric>{{ formatMinutes(row.costMinutes) }}</TableCell>
+                <TableCell>{{ row.note }}</TableCell>
+              </TableRow>
+            </tbody>
+          </Table>
+        </template>
       </Card>
 
-      <YearCloseDialog v-model:open="closeOpen" :year-id="active.id" :year-label="active.id" />
+      <YearCloseDialog v-model:open="closeOpen" :year-id="active.id" />
     </template>
   </section>
 </template>

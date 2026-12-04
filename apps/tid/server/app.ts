@@ -344,9 +344,19 @@ export function createApi(): TidApi {
     const input = await readPayload(request, closeRequestSchema);
     const today = serverToday();
 
-    const result = mutate(context, (db) =>
-      closeVacationYear(db, input.vacationYearId, today, input.note),
-    );
+    const result = mutate(context, (db) => {
+      const closed = closeVacationYear(db, input.vacationYearId, today, input.note);
+
+      appendChange(db, {
+        entity: "vacation",
+        entityId: closed.close.id,
+        action: "create",
+        before: null,
+        after: closed,
+      });
+
+      return closed;
+    });
 
     return request.json(result, 201);
   });
@@ -363,6 +373,14 @@ export function createApi(): TidApi {
       };
 
       db.flexAdjustments.push(created);
+      appendChange(db, {
+        entity: "flex",
+        entityId: created.id,
+        action: "create",
+        before: null,
+        after: created,
+      });
+
       return created;
     });
 

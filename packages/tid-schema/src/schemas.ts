@@ -197,7 +197,16 @@ export const yearCloseSchema = z.object({
 export const changeRecordSchema = z.object({
   id: z.string(),
   at: instantSchema,
-  entity: z.enum(["entry", "project", "office", "taskType", "holiday", "settings"]),
+  entity: z.enum([
+    "entry",
+    "project",
+    "office",
+    "taskType",
+    "holiday",
+    "settings",
+    "flex",
+    "vacation",
+  ]),
   entityId: z.string(),
   action: z.enum(["create", "update", "delete"]),
   before: z.unknown().nullable(),

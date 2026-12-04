@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatMinutes, type ISODate } from "@monoprojects/tid-schema";
+import { formatMinutes, type VacationClosePreview } from "@monoprojects/tid-schema";
 import { Button, Dialog, Field, Notice, TextInput } from "@monoprojects/ui";
 import { ref, watch } from "vue";
 
@@ -12,22 +12,13 @@ import { useDatabaseStore } from "../../stores/db";
  * written; the page never recomputes the carry it is about to ask for.
  */
 
-interface ClosePreview {
-  statutoryLeftoverDays: number;
-  proposedCarriedDays: number;
-  forfeitedDays: number;
-  flexBalanceMinutes: number;
-  alreadyClosed: boolean;
-  next: { id: string; startsOn: ISODate; expiresOn: ISODate };
-}
-
 const open = defineModel<boolean>("open", { default: false });
 
-const props = defineProps<{ yearId: string; yearLabel: string }>();
+const props = defineProps<{ yearId: string }>();
 const emit = defineEmits<{ closed: [string] }>();
 
 const store = useDatabaseStore();
-const preview = ref<ClosePreview | null>(null);
+const preview = ref<VacationClosePreview | null>(null);
 const note = ref("");
 const error = ref("");
 const busy = ref(false);
@@ -37,16 +28,7 @@ async function load(): Promise<void> {
   error.value = "";
 
   try {
-    const response = await fetch(
-      `/api/vacation/close-preview?year=${encodeURIComponent(props.yearId)}`,
-    );
-    const payload = (await response.json()) as { preview?: ClosePreview; error?: string };
-
-    if (!response.ok || !payload.preview) {
-      throw new Error(payload.error ?? `Preview failed with ${response.status}`);
-    }
-
-    preview.value = payload.preview;
+    preview.value = await store.closePreview(props.yearId);
   } catch (cause) {
     error.value = (cause as Error).message;
   }
@@ -79,8 +61,8 @@ watch(
 <template>
   <Dialog
     v-model:open="open"
-    :title="`Close ${yearLabel}`"
-    description="Carries what the cap allows into the next vacation year and records the rest as forfeited. Nothing is deleted."
+    :title="`Close ${yearId}`"
+    description="Carries what the cap allows into the next vacation year and records everything else as forfeited. Nothing is deleted."
   >
     <Notice v-if="error" tone="danger" :message="error" />
 
@@ -94,6 +76,9 @@ watch(
       />
 
       <dl class="grid grid-cols-2 gap-2">
+        <dt class="text-[var(--ui-muted)]">Expiring</dt>
+        <dd class="text-right tabular-nums">{{ formatDays(preview.expiringDays) }} d</dd>
+
         <dt class="text-[var(--ui-muted)]">Statutory left</dt>
         <dd class="text-right tabular-nums">{{ formatDays(preview.statutoryLeftoverDays) }} d</dd>
 
@@ -103,7 +88,9 @@ watch(
         </dd>
 
         <dt class="text-[var(--ui-muted)]">Forfeited</dt>
-        <dd class="text-right tabular-nums">{{ formatDays(preview.forfeitedDays) }} d</dd>
+        <dd class="text-right font-medium tabular-nums">
+          {{ formatDays(preview.forfeitedDays) }} d
+        </dd>
 
         <dt class="text-[var(--ui-muted)]">Flex carried</dt>
         <dd class="text-right font-medium tabular-nums">
@@ -112,7 +99,8 @@ watch(
       </dl>
 
       <p class="text-xs text-[var(--ui-muted)]">
-        The new lot expires on {{ formatDate(preview.next.expiresOn) }}.
+        The new lot expires on {{ formatDate(preview.next.expiresOn) }}. Forfeited covers special
+        and carried leftovers too: neither can follow you into the next window.
       </p>
 
       <Field label="Note" html-for="close-note" hint="Kept on the close record.">

@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { addDays, eachDate, formatMinutes, type ISODate } from "@monoprojects/tid-schema";
+import { addDays, formatMinutes } from "@monoprojects/tid-schema";
 import { Badge, Button, Card, EmptyState } from "@monoprojects/ui";
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 
 import YearCloseDialog from "../components/vacation/YearCloseDialog.vue";
 import {
-  dayNorm,
   flexBalance,
-  liveEntry,
   minutesToDays,
-  sickStats,
+  rangeSummary,
   vacationStatus,
   vacationWindowSummary,
   vacationYearContaining,
@@ -53,10 +51,6 @@ const flexDays = computed(() =>
   db.value ? minutesToDays(flexMinutes.value, db.value.settings, today) : 0,
 );
 
-const sickDays = computed(() =>
-  db.value ? sickStats(db.value, Number(today.slice(0, 4))).days : 0,
-);
-
 const previous = computed(() => {
   if (!db.value) return [];
 
@@ -70,14 +64,10 @@ const previous = computed(() => {
     }));
 });
 
-/** Rule 5 read the other way: counted weekdays with nothing on them. */
-const unlogged = computed<ISODate[]>(() => {
-  if (!db.value) return [];
-
-  return eachDate(addDays(today, -13), today).filter(
-    (date) => dayNorm(db.value!, date) > 0 && liveEntry(db.value!, date) === null,
-  );
-});
+/** Rule 5 read the other way, over the last two weeks. */
+const unlogged = computed(() =>
+  db.value ? rangeSummary(db.value, addDays(today, -13), today, today).unloggedDays : 0,
+);
 
 interface Attention {
   key: string;
@@ -90,11 +80,11 @@ const attention = computed<Attention[]>(() => {
   const items: Attention[] = [];
   const monthLink = `/month/${today.slice(0, 4)}/${today.slice(5, 7)}`;
 
-  if (unlogged.value.length > 0) {
+  if (unlogged.value > 0) {
     items.push({
       key: "unlogged",
       tone: "warning",
-      text: `${unlogged.value.length} weekday${unlogged.value.length === 1 ? "" : "s"} without an entry in the last 14 days.`,
+      text: `${unlogged.value} weekday${unlogged.value === 1 ? "" : "s"} without an entry in the last 14 days.`,
       to: monthLink,
     });
   }
@@ -214,8 +204,10 @@ const attention = computed<Attention[]>(() => {
             <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
               Sick days
             </dt>
-            <dd class="mt-1 text-2xl font-semibold tabular-nums">{{ formatDays(sickDays) }}</dd>
-            <p class="text-xs text-[var(--ui-muted)]">this calendar year</p>
+            <dd class="mt-1 text-2xl font-semibold tabular-nums">
+              {{ formatDays(windowSummary.totals.sickDays) }}
+            </dd>
+            <p class="text-xs text-[var(--ui-muted)]">in this window</p>
           </div>
           <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-[var(--ui-muted)]">
@@ -319,11 +311,7 @@ const attention = computed<Attention[]>(() => {
         </div>
       </section>
 
-      <YearCloseDialog
-        v-model:open="closeOpen"
-        :year-id="currentYear.id"
-        :year-label="currentYear.id"
-      />
+      <YearCloseDialog v-model:open="closeOpen" :year-id="currentYear.id" />
     </template>
 
     <EmptyState

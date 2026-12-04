@@ -250,8 +250,21 @@ describe("dayTotals", () => {
     expect(dayTotals(null, 450)).toEqual({ worked: 0, norm: 450, balance: -450 });
   });
 
-  it("keeps vacation balance-neutral", () => {
+  it("keeps a full vacation day balance-neutral", () => {
     expect(dayTotals(absenceEntry(), 450)).toEqual({ worked: 0, norm: 450, balance: 0 });
+  });
+
+  it("leaves the unworked half of a half-day absence on the balance", () => {
+    expect(dayTotals(absenceEntry({ fraction: 0.5, costMinutes: 225 }), 450)).toEqual({
+      worked: 0,
+      norm: 450,
+      balance: -225,
+    });
+  });
+
+  it("credits the current norm, not the snapshot, when the norm changed since", () => {
+    // Logged under a 420 norm, read under 450: a full day still covers 450.
+    expect(dayTotals(absenceEntry({ costMinutes: 420 }), 450).balance).toBe(0);
   });
 
   it("draws the balance down for a flex day", () => {

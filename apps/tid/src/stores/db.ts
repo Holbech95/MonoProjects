@@ -14,6 +14,7 @@ import type {
   SettingsPatch,
   TaskType,
   TaskTypeInput,
+  VacationClosePreview,
   VacationLot,
   VacationYear,
   YearClose,
@@ -291,6 +292,16 @@ export const useDatabaseStore = defineStore("database", {
     },
 
     // ── vacation close ─────────────────────────────────────
+    /** The server's own preview, so the confirm step writes what it showed. */
+    async closePreview(yearId: string) {
+      const { preview } = await request<{ preview: VacationClosePreview }>(
+        "GET",
+        `/api/vacation/close-preview?year=${encodeURIComponent(yearId)}`,
+      );
+
+      return preview;
+    },
+
     /**
      * The close writes lots, a `YearClose` and the year's `closedAt`, so the
      * response is not enough to patch in: reload the whole file.

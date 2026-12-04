@@ -143,8 +143,14 @@ export interface DayTotals {
 }
 
 /**
- * Rule 4: work → worked − norm, vacation/special/sick → balance-neutral,
+ * Rule 4: work → worked − norm, vacation/special/sick → their credit − norm,
  * flex-off → no credit (so it draws the balance down), nothing logged → −norm.
+ *
+ * The absence credit is `norm × fraction` rather than the stored snapshot: a
+ * half day of leave must leave half the norm on the balance, and a full day
+ * must stay balance-neutral even after a retroactive norm change. The snapshot
+ * on the entry is what the day consumed for display (`absenceCreditMinutes`),
+ * not what the balance credits.
  */
 export function dayTotals(entry: EntryInput | null, normMinutes: Minutes): DayTotals {
   const worked = entry === null ? 0 : entryWorkedMinutes(entry);
@@ -157,7 +163,7 @@ export function dayTotals(entry: EntryInput | null, normMinutes: Minutes): DayTo
   } else if (entry.kind === "flex_off") {
     balance = -normMinutes;
   } else {
-    balance = 0;
+    balance = Math.round(normMinutes * entry.fraction) - normMinutes;
   }
 
   return { worked, norm: normMinutes, balance };

@@ -24,8 +24,6 @@ const LONG = new Intl.DateTimeFormat("en-GB", {
 
 const MONTH = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
-const MONTH_SHORT = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
-
 const utc = (date: ISODate) => new Date(`${date}T00:00:00Z`);
 
 /** `Tue 8 Sept` */
@@ -46,11 +44,6 @@ export function formatDate(date: ISODate): string {
 /** `2026-09` → `September 2026`. */
 export function formatMonth(year: number, month: number): string {
   return MONTH.format(new Date(Date.UTC(year, month - 1, 1)));
-}
-
-/** `2026-09` → `Sep`. */
-export function formatMonthShort(month: number): string {
-  return MONTH_SHORT.format(new Date(Date.UTC(2000, month - 1, 1)));
 }
 
 /** `2.08`, `5`, `0.5` — days are fractional, never a clock string. */

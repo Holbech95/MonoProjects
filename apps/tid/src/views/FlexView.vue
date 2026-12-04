@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatMinutes } from "@monoprojects/tid-schema";
+import { formatMinutes, isISODate } from "@monoprojects/tid-schema";
 import {
   Button,
   Card,
@@ -53,9 +53,9 @@ async function submit(): Promise<void> {
   const date = form.effectiveOn.trim();
   const minutes = form.minutes;
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!isISODate(date)) {
     tone.value = "danger";
-    message.value = "Use a date as YYYY-MM-DD.";
+    message.value = "Use a real date as YYYY-MM-DD.";
     return;
   }
 

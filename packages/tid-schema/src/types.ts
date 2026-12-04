@@ -166,7 +166,15 @@ export interface YearClose {
 export interface ChangeRecord {
   id: string;
   at: Instant;
-  entity: "entry" | "project" | "office" | "taskType" | "holiday" | "settings";
+  entity:
+    | "entry"
+    | "project"
+    | "office"
+    | "taskType"
+    | "holiday"
+    | "settings"
+    | "flex"
+    | "vacation";
   entityId: string;
   action: "create" | "update" | "delete";
   // oxlint-disable-next-line typescript/no-redundant-type-constituents -- `unknown | null` is spec §3 verbatim
@@ -218,4 +226,22 @@ export interface SettingsPatch {
   defaultProjectId?: string | null;
   defaultTaskTypeId?: string | null;
   defaultOfficeId?: string | null;
+}
+
+/**
+ * `GET /api/vacation/close-preview` and the confirm step share this shape: the
+ * dialog shows the server's own arithmetic, so what you confirm is what will be
+ * written. `forfeitedDays` is everything still left on the window's lots that
+ * the carry does not rescue — statutory, special and carried alike.
+ */
+export interface VacationClosePreview {
+  year: VacationYear;
+  next: Pick<VacationYear, "id" | "startsOn" | "expiresOn">;
+  expiringDays: number;
+  statutoryLeftoverDays: number;
+  proposedCarriedDays: number;
+  forfeitedDays: number;
+  flexBalanceMinutes: number;
+  alreadyClosed: boolean;
+  carriedLotId: string;
 }

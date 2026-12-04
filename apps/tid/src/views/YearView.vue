@@ -24,16 +24,17 @@ const summary = computed(() =>
 
 const totals = computed(() => {
   const rows = summary.value?.months ?? [];
+  const range = summary.value?.totals;
 
   return {
-    worked: rows.reduce((total, row) => total + row.worked, 0),
-    norm: rows.reduce((total, row) => total + row.norm, 0),
-    balance: rows.reduce((total, row) => total + row.balance, 0),
+    worked: range?.worked ?? 0,
+    norm: range?.norm ?? 0,
+    balance: range?.balance ?? 0,
     earned: rows.reduce((total, row) => total + row.earnedDays, 0),
     used: rows.reduce((total, row) => total + row.usedDays, 0),
     remaining: summary.value?.vacation.remainingDays ?? 0,
-    sick: rows.reduce((total, row) => total + row.sickDays, 0),
-    km: rows.reduce((total, row) => total + row.km, 0),
+    sick: range?.sickDays ?? 0,
+    km: range?.km ?? 0,
   };
 });
 
@@ -53,6 +54,16 @@ function barTone(percent: number): string {
   if (percent <= 35) return "bg-[var(--ui-warning)]";
   return "bg-[var(--ui-success)]";
 }
+
+/** Lot rows with their bar already computed, so the template walks nothing. */
+const lotRows = computed(() =>
+  (summary.value?.lots ?? []).map((row) => {
+    const startsOn = db.value?.vacationYears.find((item) => item.id === row.lot.yearId)?.startsOn;
+    const percent = expiryPercent(row.lot.expiresOn, startsOn, today);
+
+    return { row, percent, bar: barTone(percent) };
+  }),
+);
 </script>
 
 <template>
@@ -143,34 +154,26 @@ function barTone(percent: number): string {
         </p>
 
         <ul v-else class="flex flex-col gap-3">
-          <li v-for="row in summary.lots" :key="row.lot.id" class="flex flex-col gap-1">
+          <li v-for="item in lotRows" :key="item.row.lot.id" class="flex flex-col gap-1">
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span class="flex items-center gap-2">
-                <Badge :tone="row.lot.kind === 'special' ? 'accent' : 'neutral'">
-                  {{ row.lot.kind }}
+                <Badge :tone="item.row.lot.kind === 'special' ? 'accent' : 'neutral'">
+                  {{ item.row.lot.kind }}
                 </Badge>
-                <span class="font-medium">{{ row.lot.label }}</span>
+                <span class="font-medium">{{ item.row.lot.label }}</span>
+                <Badge v-if="item.row.closed" tone="neutral">closed</Badge>
               </span>
               <span class="text-[var(--ui-muted)]">
-                {{ formatDays(row.remainingDays) }} of {{ formatDays(row.lot.grantedDays) }} d ·
-                expires {{ formatDate(row.lot.expiresOn) }}
+                {{ formatDays(item.row.remainingDays) }} of
+                {{ formatDays(item.row.lot.grantedDays) }} d · expires
+                {{ formatDate(item.row.lot.expiresOn) }}
               </span>
             </div>
             <div class="h-2 w-full overflow-hidden rounded-full bg-[var(--ui-bg)]">
               <div
                 class="h-full rounded-full"
-                :class="
-                  barTone(
-                    expiryPercent(
-                      row.lot.expiresOn,
-                      db?.vacationYears.find((item) => item.id === row.lot.yearId)?.startsOn,
-                      today,
-                    ),
-                  )
-                "
-                :style="{
-                  width: `${expiryPercent(row.lot.expiresOn, db?.vacationYears.find((item) => item.id === row.lot.yearId)?.startsOn, today)}%`,
-                }"
+                :class="item.bar"
+                :style="{ width: `${item.percent}%` }"
               />
             </div>
           </li>

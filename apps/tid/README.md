@@ -14,7 +14,9 @@ dictionary come later.
 
 Every number is derived on read from `src/lib/calc.ts` (pure: no Vue, no fetch,
 no clock — "today" is an argument), so the same month can be recomputed for any
-date:
+date. The server and the sanity script import the same file; it depends only on
+`@monoprojects/tid-schema`, so Node's type stripping loads it with no DOM and
+there is one implementation of each rule, not a server copy.
 
 - `/` — the current vacation year as the hero (worked, norm, flex in `h:mm` and
   days, vacation left, sick days, head-office trips), previous years, and a
@@ -28,8 +30,9 @@ date:
 - `/flex` — dated corrections; each row shows the running balance as of its own
   date, so a correction moves this month and leaves last month alone.
 - Close a vacation year from Home or Vacation: the dialog previews
-  `min(statutory leftover, carryOverMaxDays)`, records what was forfeited, adds
-  a `carried` lot to the next window and writes the flex balance down.
+  `min(statutory leftover, carryOverMaxDays)`, records every day still on the
+  window's lots that the carry does not rescue as forfeited, adds a `carried`
+  lot to the next window and writes the flex balance down.
 
 The vacation ledger is materialised from the settings on boot and after a
 settings write (`server/vacation.ts`): one lot per accrual month plus the

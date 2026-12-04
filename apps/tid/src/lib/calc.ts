@@ -1,18 +1,16 @@
 import {
   addDays,
-  type AbsenceEntry,
   type BreakRule,
   type Database,
   dayNormMinutes,
-  daySpanMinutes,
+  dayTotals,
   eachDate,
   type Entry,
+  entryWorkedMinutes,
   type ISODate,
   type Minutes,
   monthBounds,
-  resolveBreakMinutes,
   ruleAt,
-  segmentMinutes,
   type Settings,
   sortByEffectiveFrom,
   startOfISOWeek,
@@ -54,50 +52,25 @@ export function dayNorm(db: Database, date: ISODate): Minutes {
 }
 
 /**
- * Rule 2: segment minutes minus the day's break. The stored `breakMinutes` is
- * the resolved deduction; the rule is only the fallback for a row that carries
- * none (a day logged before the grid started resolving it). Absences are not
- * work and yield 0.
+ * Rule 2 for a stored entry: segment minutes minus the day's break, straight
+ * from the schema package. `breakMinutes` is the resolved deduction the grid
+ * wrote (and the user can edit), so the break rule is not re-applied here — a
+ * day the user cleared to 0 deducts 0, and `breakTaken: false` deducts nothing
+ * whatever number is stored.
  */
-export function dayWorked(entry: Entry | null, rules: BreakRule): Minutes {
-  if (entry === null || entry.kind !== "work") return 0;
-
-  const gross = entry.segments.reduce((total, segment) => total + segmentMinutes(segment), 0);
-
-  if (!entry.breakTaken) return gross;
-
-  const deduction =
-    entry.breakMinutes > 0
-      ? entry.breakMinutes
-      : resolveBreakMinutes(rules, daySpanMinutes(entry.segments), true);
-
-  return gross - deduction;
-}
-
-/** What an absence credits back: the stored snapshot, or the norm for a 0-cost row. */
-function absenceCredit(entry: AbsenceEntry, normMinutes: Minutes): Minutes {
-  return entry.costMinutes > 0 ? entry.costMinutes : Math.round(normMinutes * entry.fraction);
+export function dayWorked(entry: Entry | null): Minutes {
+  return entry === null ? 0 : entryWorkedMinutes(entry);
 }
 
 /**
- * Rule 4: what one date adds to (or takes from) the balance.
- *
- * - work → worked − norm
- * - vacation / special / sick → credit − norm, i.e. balance-neutral at fraction 1
- * - flex off → no credit, so it draws the norm down
- * - nothing logged → −norm
+ * Rule 4 for one date, from the schema package's `dayTotals`: work → worked −
+ * norm, vacation/special/sick → norm × fraction − norm, flex off → −norm,
+ * nothing logged → −norm.
  *
  * This is date-local. Whether the date counts at all is {@link countsTowardBalance}.
  */
 export function dayContribution(db: Database, date: ISODate): Minutes {
-  const entry = liveEntry(db, date);
-  const norm = dayNorm(db, date);
-
-  if (entry === null) return -norm;
-  if (entry.kind === "work") return dayWorked(entry, breakRuleOn(db.settings, date)) - norm;
-  if (entry.kind === "flex_off") return -norm;
-
-  return absenceCredit(entry, norm) - norm;
+  return dayTotals(liveEntry(db, date), dayNorm(db, date)).balance;
 }
 
 /**
@@ -163,7 +136,7 @@ export function daySummary(db: Database, date: ISODate, today: ISODate): DaySumm
   return {
     date,
     norm: dayNorm(db, date),
-    worked: dayWorked(entry, breakRuleOn(db.settings, date)),
+    worked: dayWorked(entry),
     balance: dayContribution(db, date),
     counted: countsTowardBalance(db, date, today),
     kind: entry?.kind ?? "empty",
@@ -362,13 +335,21 @@ export function flexBalance(db: Database, asOf: ISODate): Minutes {
     total += adjustment.minutes;
   }
 
-  // A vacation-year reset discards the balance unless the user asked for it to
-  // carry; the close record is the only place that carry is written down.
+  // A vacation-year reset discards the balance, but carrying is chosen per
+  // setting: the previous window's close record holds the balance it ended with.
+  // Only a close belonging to a window that has since been replaced counts —
+  // closing the window you are still in must not add the same balance again.
   if (db.settings.flex.reset === "vacation_year" && db.settings.flex.carryOver) {
-    const close = db.yearCloses
-      .filter((row) => row.closedAt.slice(0, 10) <= asOf)
-      .sort((left, right) => left.closedAt.localeCompare(right.closedAt))
-      .at(-1);
+    const current = vacationYearContaining(db, asOf);
+    const previous = current
+      ? (db.vacationYears
+          .filter((year) => year.startsOn < current.startsOn)
+          .sort((left, right) => left.startsOn.localeCompare(right.startsOn))
+          .at(-1) ?? null)
+      : null;
+    const close = previous
+      ? (db.yearCloses.find((row) => row.vacationYearId === previous.id) ?? null)
+      : null;
 
     if (close) total += close.flexCarriedMinutes;
   }
@@ -377,7 +358,7 @@ export function flexBalance(db: Database, asOf: ISODate): Minutes {
 }
 
 /** The mean weekday norm of the rule in force — one "flex day" for display. */
-export function averageDayNorm(settings: Settings, date: ISODate): Minutes {
+function averageDayNorm(settings: Settings, date: ISODate): Minutes {
   let rule: Settings["norms"][number];
 
   try {
@@ -405,9 +386,11 @@ export interface LotStatus {
   lot: VacationLot;
   usedDays: number;
   scheduledDays: number;
-  /** Granted − used − scheduled. */
+  /** Granted − used − scheduled; 0 once the window is closed. */
   remainingDays: number;
   expired: boolean;
+  /** The window was closed, so nothing on this lot is available any more. */
+  closed: boolean;
   /** Days until expiry from `asOf`; null once expired. */
   expiresInDays: number | null;
 }
@@ -470,12 +453,16 @@ function lotSpend(db: Database, asOf: ISODate): Map<string, { used: number; sche
 export function vacationStatus(db: Database, yearId: string, asOf: ISODate): VacationStatus {
   const year = db.vacationYears.find((row) => row.id === yearId) ?? null;
   const spend = lotSpend(db, asOf);
+  // A closed window has no days left: the carry moved what survived into the
+  // next window and the rest was recorded as forfeited. Its lots stay for
+  // history, not for spending.
+  const closed = year !== null && year.closedAt !== null && year.closedAt.slice(0, 10) <= asOf;
 
   const lots = db.vacationLots
     .filter((lot) => lot.yearId === yearId)
     .map<LotStatus>((lot) => {
       const bucket = spend.get(lot.id) ?? { used: 0, scheduled: 0 };
-      const remainingDays = lot.grantedDays - bucket.used - bucket.scheduled;
+      const remainingDays = closed ? 0 : lot.grantedDays - bucket.used - bucket.scheduled;
       const expired = lot.expiresOn < asOf;
 
       return {
@@ -484,6 +471,7 @@ export function vacationStatus(db: Database, yearId: string, asOf: ISODate): Vac
         scheduledDays: bucket.scheduled,
         remainingDays,
         expired,
+        closed,
         expiresInDays: expired ? null : daysBetween(asOf, lot.expiresOn),
       };
     })
