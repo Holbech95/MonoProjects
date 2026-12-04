@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { ruleAt } from "@monoprojects/tid-schema";
+import { ruleAt, sortByEffectiveFrom } from "@monoprojects/tid-schema";
 import { Badge, Button, Card, DurationInput, Field, Notice } from "@monoprojects/ui";
 
 import { useWriteStatus } from "../../composables/useWriteStatus";
@@ -51,11 +51,29 @@ const { message: breakMessage, tone: breakTone, run: runBreaks } = useWriteStatu
 const normProblem = ref("");
 const breakProblem = ref("");
 
-const currentNorm = computed(() => ruleAt(settings.value.norms, today));
-const currentBreak = computed(() => ruleAt(settings.value.breaks, today));
+const currentNorm = computed(() => ruleStateOf(settings.value.norms, today));
+const currentBreak = computed(() => ruleStateOf(settings.value.breaks, today));
 
-function sortByDate<T extends { effectiveFrom: string }>(rows: T[]): T[] {
-  return rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+interface RuleState<T> {
+  rule: T | null;
+  inForce: boolean;
+}
+
+/**
+ * `ruleAt` refuses to guess when the whole schedule starts in the future. The
+ * tab still has to render, so it seeds "add rule effective today" from the
+ * earliest rule and warns instead of blanking.
+ */
+function ruleStateOf<T extends { effectiveFrom: string }>(rules: T[], date: string): RuleState<T> {
+  const earliest = sortByEffectiveFrom(rules)[0] ?? null;
+
+  if (!earliest) return { rule: null, inForce: false };
+
+  try {
+    return { rule: ruleAt(rules, date), inForce: true };
+  } catch {
+    return { rule: earliest, inForce: false };
+  }
 }
 
 function isNormDirty(row: NormDraft): boolean {
@@ -92,9 +110,12 @@ function addNormRule() {
     return;
   }
 
-  normRows.value = sortByDate([
+  normRows.value = sortByEffectiveFrom([
     ...normRows.value,
-    { effectiveFrom: today, weekdays: [...currentNorm.value.weekdayMinutes] },
+    {
+      effectiveFrom: today,
+      weekdays: [...(currentNorm.value.rule?.weekdayMinutes ?? [0, 0, 0, 0, 0])],
+    },
   ]);
 }
 
@@ -106,12 +127,12 @@ function addBreakRule() {
     return;
   }
 
-  breakRows.value = sortByDate([
+  breakRows.value = sortByEffectiveFrom([
     ...breakRows.value,
     {
       effectiveFrom: today,
-      defaultMinutes: currentBreak.value.defaultMinutes,
-      thresholdMinutes: currentBreak.value.thresholdMinutes,
+      defaultMinutes: currentBreak.value.rule?.defaultMinutes ?? 0,
+      thresholdMinutes: currentBreak.value.rule?.thresholdMinutes ?? 0,
     },
   ]);
 }
@@ -179,6 +200,13 @@ async function saveBreaks() {
         norms and balances; a new rule only affects days from its start date.
       </p>
 
+      <Notice
+        v-if="!currentNorm.inForce"
+        class="mb-3"
+        tone="warning"
+        :message="`No norm rule is in force today yet; the earliest starts ${settings.norms[0]?.effectiveFrom ?? 'later'}. Add a rule effective today.`"
+      />
+
       <div class="flex flex-col gap-3">
         <div
           v-for="(row, index) in normRows"
@@ -233,6 +261,13 @@ async function saveBreaks() {
         The break is deducted from a work day once its span exceeds the threshold. Both numbers are
         effective-dated like the norms.
       </p>
+
+      <Notice
+        v-if="!currentBreak.inForce"
+        class="mb-3"
+        tone="warning"
+        :message="`No break rule is in force today yet; the earliest starts ${settings.breaks[0]?.effectiveFrom ?? 'later'}. Add a rule effective today.`"
+      />
 
       <div class="flex flex-col gap-3">
         <div

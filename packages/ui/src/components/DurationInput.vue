@@ -9,7 +9,6 @@ const props = withDefaults(
     name?: string;
     min?: number;
     max?: number;
-    step?: number;
     placeholder?: string;
     disabled?: boolean;
     invalid?: boolean;
@@ -19,7 +18,6 @@ const props = withDefaults(
     name: undefined,
     min: 0,
     max: 24 * 60,
-    step: 15,
     placeholder: "7:30",
     disabled: false,
     invalid: false,

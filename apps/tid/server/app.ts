@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  settingsSchema,
-  sortByEffectiveFrom,
   type ChangeRecord,
   type Database,
   type Holiday,
@@ -26,8 +24,8 @@ import {
   settingsPatchSchema,
   taskTypeCreateSchema,
   taskTypePatchSchema,
-  type SettingsPatch,
 } from "./inputs.ts";
+import { mergeSettings, validateSettings } from "./settings.ts";
 import { currentMode, readDatabase, resolveDataDir, type TidMode } from "./store.ts";
 import { appendChange, mutate, type DataContext } from "./write.ts";
 
@@ -110,6 +108,7 @@ function registerCatalogue<T extends { id: string }, C extends object, P extends
   app.patch(`${items}/:id`, async (request) => {
     const id = request.req.param("id");
     const input = await payload(request, config.patchSchema);
+    assertHasFields(input);
 
     const item = mutate(context, (db) => {
       const rows = config.collection(db);
@@ -209,100 +208,24 @@ function duplicateHolidayDate(db: Database, holiday: Holiday): void {
   }
 }
 
-// ── settings ───────────────────────────────────────────────
-function mergeSettings(current: Settings, patch: SettingsPatch): Settings {
-  return {
-    locale: patch.locale ?? current.locale,
-    norms: patch.norms ?? current.norms,
-    breaks: patch.breaks ?? current.breaks,
-    flex: { ...current.flex, ...patch.flex },
-    vacation: {
-      ...current.vacation,
-      ...patch.vacation,
-      // A record is a value, not a namespace: a sent map replaces the old one,
-      // so removing an override is expressible over the API.
-      monthlyDayOverrides:
-        patch.vacation?.monthlyDayOverrides ?? current.vacation.monthlyDayOverrides,
-    },
-    defaultProjectId:
-      patch.defaultProjectId === undefined ? current.defaultProjectId : patch.defaultProjectId,
-    defaultTaskTypeId:
-      patch.defaultTaskTypeId === undefined ? current.defaultTaskTypeId : patch.defaultTaskTypeId,
-    defaultOfficeId:
-      patch.defaultOfficeId === undefined ? current.defaultOfficeId : patch.defaultOfficeId,
-  };
-}
-
-function assertMinutes(value: number, where: string): void {
-  if (!Number.isInteger(value) || value < 0 || value > 24 * 60) {
-    throw new ApiError(400, `${where}: minutes must be a whole number between 0 and 1440.`);
+// ── write guards ───────────────────────────────────────────
+function assertHasFields(input: object): void {
+  if (Object.keys(input).length === 0) {
+    throw new ApiError(400, "Nothing to update: send at least one field.");
   }
 }
 
-function assertUniqueEffectiveDates(rules: { effectiveFrom: string }[], label: string): void {
-  const seen = new Set<string>();
+/** One 409 shape for every catalogue that a live entry still points at. */
+function refuseDeleteWhenUsed(what: string, count: number): void {
+  if (count === 0) return;
 
-  for (const rule of rules) {
-    if (seen.has(rule.effectiveFrom)) {
-      throw new ApiError(
-        400,
-        `${label}: more than one rule starts on ${rule.effectiveFrom}. Keep one per date.`,
-      );
-    }
-
-    seen.add(rule.effectiveFrom);
-  }
-}
-
-function validateSettings(db: Database, settings: Settings): Settings {
-  const parsed = settingsSchema.safeParse(settings);
-
-  if (!parsed.success) {
-    throw new ApiError(400, describeZodError(parsed.error), { issues: parsed.error.issues });
-  }
-
-  const value = parsed.data as Settings;
-
-  if (value.norms.length === 0) throw new ApiError(400, "At least one norm rule is required.");
-  if (value.breaks.length === 0) throw new ApiError(400, "At least one break rule is required.");
-
-  assertUniqueEffectiveDates(value.norms, "Norm rules");
-  assertUniqueEffectiveDates(value.breaks, "Break rules");
-
-  for (const rule of value.norms) {
-    for (const minutes of rule.weekdayMinutes) {
-      assertMinutes(minutes, `Norm rule ${rule.effectiveFrom}`);
-    }
-  }
-
-  for (const rule of value.breaks) {
-    assertMinutes(rule.defaultMinutes, `Break rule ${rule.effectiveFrom}`);
-    assertMinutes(rule.thresholdMinutes, `Break rule ${rule.effectiveFrom}`);
-  }
-
-  if (value.defaultOfficeId && !db.offices.some((office) => office.id === value.defaultOfficeId)) {
-    throw new ApiError(400, "The default office does not exist.");
-  }
-
-  if (
-    value.defaultProjectId &&
-    !db.projects.some((project) => project.id === value.defaultProjectId)
-  ) {
-    throw new ApiError(400, "The default project does not exist.");
-  }
-
-  if (
-    value.defaultTaskTypeId &&
-    !db.taskTypes.some((taskType) => taskType.id === value.defaultTaskTypeId)
-  ) {
-    throw new ApiError(400, "The default task type does not exist.");
-  }
-
-  return {
-    ...value,
-    norms: sortByEffectiveFrom(value.norms),
-    breaks: sortByEffectiveFrom(value.breaks),
-  };
+  throw new ApiError(
+    409,
+    `Cannot delete ${what}: ${count} live ${
+      count === 1 ? "entry uses" : "entries use"
+    } it. Deactivate it instead.`,
+    { count },
+  );
 }
 
 /**
@@ -342,6 +265,7 @@ export function createApi(): TidApi {
 
   app.put("/api/settings", async (request) => {
     const patch = await payload(request, settingsPatchSchema);
+    assertHasFields(patch);
 
     const settings = mutate(context, (db) => {
       const before = db.settings;
@@ -376,21 +300,13 @@ export function createApi(): TidApi {
     patchSchema: officePatchSchema,
     make: (input, id) => ({ id, ...input }),
     apply: (current, input) => ({ ...current, ...input }),
-    checkDelete: (db, office) => {
-      const count = countLiveEntries(db, (entry) =>
-        entry.segments.some((segment) => segment.officeId === office.id),
-      );
-
-      if (count > 0) {
-        throw new ApiError(
-          409,
-          `Cannot delete "${office.name}": ${count} live ${
-            count === 1 ? "entry uses" : "entries use"
-          } it. Deactivate it instead.`,
-          { count },
-        );
-      }
-    },
+    checkDelete: (db, office) =>
+      refuseDeleteWhenUsed(
+        `"${office.name}"`,
+        countLiveEntries(db, (entry) =>
+          entry.segments.some((segment) => segment.officeId === office.id),
+        ),
+      ),
     afterDelete: (db, office) => clearDefault(db, "defaultOfficeId", office.id),
   });
 
@@ -408,21 +324,13 @@ export function createApi(): TidApi {
     make: (input, id) => ({ id, ...input }),
     apply: (current, input) => ({ ...current, ...input }),
     checkWrite: duplicateProjectNumber,
-    checkDelete: (db, project) => {
-      const count = countLiveEntries(db, (entry) =>
-        entry.segments.some((segment) => segment.projectId === project.id),
-      );
-
-      if (count > 0) {
-        throw new ApiError(
-          409,
-          `Cannot delete project ${project.number}: ${count} live ${
-            count === 1 ? "entry uses" : "entries use"
-          } it. Deactivate it instead.`,
-          { count },
-        );
-      }
-    },
+    checkDelete: (db, project) =>
+      refuseDeleteWhenUsed(
+        `project ${project.number}`,
+        countLiveEntries(db, (entry) =>
+          entry.segments.some((segment) => segment.projectId === project.id),
+        ),
+      ),
     afterDelete: (db, project) => clearDefault(db, "defaultProjectId", project.id),
   });
 
@@ -439,21 +347,13 @@ export function createApi(): TidApi {
     patchSchema: taskTypePatchSchema,
     make: (input, id) => ({ id, ...input }),
     apply: (current, input) => ({ ...current, ...input }),
-    checkDelete: (db, taskType) => {
-      const count = countLiveEntries(db, (entry) =>
-        entry.segments.some((segment) => segment.taskTypeId === taskType.id),
-      );
-
-      if (count > 0) {
-        throw new ApiError(
-          409,
-          `Cannot delete "${taskType.name}": ${count} live ${
-            count === 1 ? "entry uses" : "entries use"
-          } it. Deactivate it instead.`,
-          { count },
-        );
-      }
-    },
+    checkDelete: (db, taskType) =>
+      refuseDeleteWhenUsed(
+        `"${taskType.name}"`,
+        countLiveEntries(db, (entry) =>
+          entry.segments.some((segment) => segment.taskTypeId === taskType.id),
+        ),
+      ),
     afterDelete: (db, taskType) => clearDefault(db, "defaultTaskTypeId", taskType.id),
   });
 

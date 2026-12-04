@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 
 import TextInput from "./TextInput.vue";
 
-const model = defineModel<string>({ default: "#0f766e" });
+const model = defineModel<string>({ required: true });
 
 const props = withDefaults(
   defineProps<{

@@ -35,14 +35,3 @@ export function ruleAt<T extends EffectiveDated>(rules: T[], date: ISODate): T {
     `No rule is effective on ${date}; the earliest starts on ${sortByEffectiveFrom(rules)[0]!.effectiveFrom}.`,
   );
 }
-
-/**
- * Add a rule, replacing any rule with the same `effectiveFrom` — one rule per
- * day keeps `ruleAt` unambiguous. Returns a new array, oldest first.
- */
-export function upsertRule<T extends EffectiveDated>(rules: T[], rule: T): T[] {
-  return sortByEffectiveFrom([
-    ...rules.filter((existing) => existing.effectiveFrom !== rule.effectiveFrom),
-    rule,
-  ]);
-}

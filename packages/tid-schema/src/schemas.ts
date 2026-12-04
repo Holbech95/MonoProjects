@@ -10,7 +10,10 @@ import type { Database } from "./types.ts";
  * other is a compile error rather than a runtime surprise.
  */
 
-const isoDateSchema = z.string();
+export const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date as YYYY-MM-DD")
+  .refine((value) => !Number.isNaN(Date.parse(value)), "Use a real date (YYYY-MM-DD)");
 const clockTimeSchema = z.string();
 const instantSchema = z.string();
 const minutesSchema = z.number().int();

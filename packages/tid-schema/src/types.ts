@@ -182,3 +182,32 @@ export interface Database {
   yearCloses: YearClose[];
   changeLog: ChangeRecord[]; // capped, newest first
 }
+
+// ── API payloads ───────────────────────────────────────────
+/**
+ * The wire contract for catalogue create/update and the partial settings
+ * write. The server validates these with zod in `apps/tid/server/inputs.ts`;
+ * both sides import the types from here so the two copies cannot drift.
+ */
+export type OfficeInput = Pick<
+  Office,
+  "name" | "kind" | "distanceFromHomeKm" | "travelRelevant" | "active"
+>;
+
+export type ProjectInput = Pick<Project, "number" | "name" | "colour" | "active">;
+
+export type TaskTypeInput = Pick<TaskType, "name" | "active">;
+
+export type HolidayInput = Pick<Holiday, "date" | "name" | "normMinutes">;
+
+/** `PUT /api/settings` — any slice, or any field within one. */
+export interface SettingsPatch {
+  locale?: Settings["locale"];
+  norms?: NormRule[];
+  breaks?: BreakRule[];
+  flex?: Partial<Settings["flex"]>;
+  vacation?: Partial<VacationConfig>;
+  defaultProjectId?: string | null;
+  defaultTaskTypeId?: string | null;
+  defaultOfficeId?: string | null;
+}

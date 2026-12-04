@@ -1,56 +1,31 @@
 import type {
   Database,
   Holiday,
+  HolidayInput,
   Office,
+  OfficeInput,
   Project,
+  ProjectInput,
   Settings,
+  SettingsPatch,
   TaskType,
+  TaskTypeInput,
 } from "@monoprojects/tid-schema";
 import { defineStore } from "pinia";
+
+export type {
+  HolidayInput,
+  OfficeInput,
+  ProjectInput,
+  SettingsPatch,
+  TaskTypeInput,
+} from "@monoprojects/tid-schema";
 
 export type DataMode = "real" | "mock";
 
 interface DatabaseResponse {
   mode: DataMode;
   database: Database;
-}
-
-/** Mirrors the PUT /api/settings payload: any slice, or any field within one. */
-export interface SettingsPatch {
-  locale?: Settings["locale"];
-  norms?: Settings["norms"];
-  breaks?: Settings["breaks"];
-  flex?: Partial<Settings["flex"]>;
-  vacation?: Partial<Settings["vacation"]>;
-  defaultProjectId?: string | null;
-  defaultTaskTypeId?: string | null;
-  defaultOfficeId?: string | null;
-}
-
-export interface OfficeInput {
-  name: string;
-  kind: Office["kind"];
-  distanceFromHomeKm: number | null;
-  travelRelevant: boolean;
-  active: boolean;
-}
-
-export interface ProjectInput {
-  number: string;
-  name: string;
-  colour: string;
-  active: boolean;
-}
-
-export interface TaskTypeInput {
-  name: string;
-  active: boolean;
-}
-
-export interface HolidayInput {
-  date: string;
-  name: string;
-  normMinutes: number;
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {

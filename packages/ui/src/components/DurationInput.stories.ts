@@ -20,12 +20,11 @@ const meta = {
     name: { control: "text" },
     min: { control: "number" },
     max: { control: "number" },
-    step: { control: "number" },
     placeholder: { control: "text" },
     disabled: { control: "boolean" },
     invalid: { control: "boolean" },
   },
-  args: { min: 0, max: 1440, step: 15, placeholder: "7:30", disabled: false, invalid: false },
+  args: { min: 0, max: 1440, placeholder: "7:30", disabled: false, invalid: false },
 } satisfies Meta<typeof DurationInput>;
 
 export default meta;
@@ -54,7 +53,7 @@ export const Variants: Story = {
     template: `
       <div class="flex max-w-40 flex-col gap-3">
         <DurationInput v-model="norm" />
-        <DurationInput v-model="halfDay" :step="30" />
+        <DurationInput v-model="halfDay" />
         <DurationInput v-model="empty" />
         <DurationInput :model-value="450" :invalid="true" />
         <DurationInput :model-value="450" disabled />

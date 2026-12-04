@@ -21,7 +21,7 @@ const meta = {
     disabled: { control: "boolean" },
     invalid: { control: "boolean" },
   },
-  args: { disabled: false, invalid: false },
+  args: { modelValue: "#0f766e", disabled: false, invalid: false },
 } satisfies Meta<typeof ColourInput>;
 
 export default meta;
