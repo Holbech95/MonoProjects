@@ -320,7 +320,11 @@ function flexWindowStart(db: Database, asOf: ISODate): ISODate {
  * so it changes the ledger without moving the total.
  */
 export function flexBalance(db: Database, asOf: ISODate): Minutes {
-  const start = flexWindowStart(db, asOf);
+  const windowStart = flexWindowStart(db, asOf);
+  // A balance is only defined from `asOf` at the latest: on a record whose
+  // earliest row is in the future, starting there would skip today's own norm
+  // and read a smaller (or larger) balance than the same record without it.
+  const start = windowStart > asOf ? asOf : windowStart;
   const latest = latestEntryDate(db);
   const end = latest !== null && latest > asOf ? latest : asOf;
   let total = 0;
