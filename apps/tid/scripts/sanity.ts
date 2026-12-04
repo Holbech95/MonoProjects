@@ -7,9 +7,11 @@
  *     --as-of 2026-12-15
  *
  * Prints, for one vacation year: every lot (granted / used / remaining /
- * expiry) and each month's worked / norm / balance. It reads `TID_DATA_DIR`
- * so it can run against the mock fixture, and it recomputes everything from the
- * stored JSON through `src/lib/calc.ts` — the same functions the app renders.
+ * expiry), each month's worked / norm / balance, and the travel figures rule 10
+ * derives from it — trips, non-driven head-office days and km by office. It
+ * reads `TID_DATA_DIR` so it can run against the mock fixture, and it recomputes
+ * everything from the stored JSON through `src/lib/calc.ts` — the same functions
+ * the app renders.
  */
 import { existsSync } from "node:fs";
 
@@ -18,7 +20,10 @@ import { type Database, formatMinutes } from "@monoprojects/tid-schema";
 import { databasePath, readDatabase, resolveDataDir } from "../server/store.ts";
 import {
   currentVacationYear,
+  headOfficeDays,
+  kmTotals,
   monthSummary,
+  tripsForMonth,
   vacationStatus,
   vacationWindowSummary,
 } from "../src/lib/calc.ts";
@@ -104,7 +109,7 @@ console.log("");
 // ── months ─────────────────────────────────────────────────
 console.log("Months");
 console.log(
-  `  ${"month".padEnd(9)}${"worked".padStart(9)}${"norm".padStart(9)}${"balance".padStart(10)}`,
+  `  ${"month".padEnd(9)}${"worked".padStart(9)}${"norm".padStart(9)}${"balance".padStart(10)}${"trips".padStart(7)}${"not drv".padStart(9)}${"km".padStart(8)}`,
 );
 
 let cursorYear = Number(year.startsOn.slice(0, 4));
@@ -113,14 +118,38 @@ const lastMonth = year.expiresOn.slice(0, 7);
 
 while (`${cursorYear}-${pad(cursorMonth)}` <= lastMonth) {
   const summary = monthSummary(db, cursorYear, cursorMonth, asOf);
+  const trips = tripsForMonth(db, cursorYear, cursorMonth);
+  const notDriven = trips.filter((trip) => trip.headOffice).length;
+  const km = trips.reduce((total, trip) => total + trip.km, 0);
 
   console.log(
-    `  ${`${cursorYear}-${pad(cursorMonth)}`.padEnd(9)}${formatMinutes(summary.totals.worked).padStart(9)}${formatMinutes(summary.totals.norm).padStart(9)}${formatMinutes(summary.totals.balance).padStart(10)}`,
+    `  ${`${cursorYear}-${pad(cursorMonth)}`.padEnd(9)}${formatMinutes(summary.totals.worked).padStart(9)}${formatMinutes(summary.totals.norm).padStart(9)}${formatMinutes(summary.totals.balance).padStart(10)}${String(trips.length).padStart(7)}${String(notDriven).padStart(9)}${String(km).padStart(8)}`,
   );
 
   cursorMonth += 1;
   if (cursorMonth > 12) {
     cursorMonth = 1;
     cursorYear += 1;
+  }
+}
+
+// ── km by office ───────────────────────────────────────────
+// One table per calendar year the window touches, because the SKAT page answers
+// per year and a window can straddle two.
+for (const travelYear of new Set([
+  Number(year.startsOn.slice(0, 4)),
+  Number(year.expiresOn.slice(0, 4)),
+])) {
+  const totals = kmTotals(db, travelYear);
+
+  console.log("");
+  console.log(
+    `Travel ${travelYear}: not driven ${headOfficeDays(db, travelYear)} d · km ${totals.total}`,
+  );
+
+  for (const office of totals.offices) {
+    console.log(
+      `  ${office.officeName.padEnd(20)}${office.months.map((value) => String(value).padStart(5)).join("")}  = ${office.total}`,
+    );
   }
 }

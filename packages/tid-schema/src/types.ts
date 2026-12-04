@@ -47,6 +47,7 @@ export interface WorkSegment {
   start: ClockTime | null; // null when only a duration is known
   end: ClockTime | null;
   minutes: Minutes | null; // set only to override the start/end span
+  km: number | null; // driven km at a travel-relevant office; null = the office's distance
   projectId: string;
   taskTypeId: string | null;
 }

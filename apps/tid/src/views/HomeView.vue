@@ -223,6 +223,9 @@ const attention = computed<Attention[]>(() => {
             >
               Year view →
             </RouterLink>
+            <RouterLink to="/skat" class="font-medium text-[var(--ui-accent)] hover:underline">
+              SKAT →
+            </RouterLink>
           </div>
         </template>
       </Card>

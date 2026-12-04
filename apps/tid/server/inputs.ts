@@ -111,6 +111,7 @@ const segmentFields = {
     .min(0)
     .max(24 * 60)
     .nullable(),
+  km: z.number().min(0).max(10_000).nullable().default(null),
   projectId: z.string().min(1),
   taskTypeId: z.string().min(1).nullable(),
 };

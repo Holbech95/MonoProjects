@@ -134,6 +134,7 @@ function fillWeekdays(): void {
           start,
           end,
           minutes: null,
+          km: null,
           projectId: defaults.projectId,
           taskTypeId: defaults.taskTypeId,
         },

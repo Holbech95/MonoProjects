@@ -29,6 +29,9 @@ there is one implementation of each rule, not a server copy.
   at-risk list, and the full spend history.
 - `/flex` — dated corrections; each row shows the running balance as of its own
   date, so a correction moves this month and leaves last month alone.
+- `/skat` — one row per month of a chosen year: days at a travel-relevant office
+  that were not driven (the befordring number), with a year total, plus the km
+  driven per office per month for your own record. No colleague names, no money.
 - Close a vacation year from Home or Vacation: the dialog previews
   `min(statutory leftover, carryOverMaxDays)`, records every day still on the
   window's lots that the carry does not rescue as forfeited, adds a `carried`
@@ -50,9 +53,23 @@ TID_MODE=mock TID_DATA_DIR=./data-mock \
   pnpm --filter @monoprojects/tid sanity 2026-27 --as-of 2026-12-04
 ```
 
-It prints every lot (granted/used/remaining/expiry) and each month's
-worked/norm/balance for one vacation year. It is a hand-check tool, not a test:
-recompute the same rows a second way and compare them digit for digit.
+It prints every lot (granted/used/remaining/expiry), each month's
+worked/norm/balance and its travel figures (trips, non-driven head-office days,
+km), and the km by office for each year the window touches. It is a hand-check
+tool, not a test: recompute the same rows a second way and compare them digit
+for digit.
+
+## Travel and SKAT
+
+Rule 10 is a pure function in `@monoprojects/tid-schema` (`travel.ts`): a
+segment at a `travelRelevant` office is a trip, and a driven trip pays the
+segment's own `km` or, when it has none, the office's `distanceFromHomeKm`. The
+grid reveals the transport control only at a flagged office, fills km when you
+pick `drove`, and lets you edit it per segment; the server settles the same
+number on every save, so a record can never carry `drove` with no km. A date
+counts as a *non-driven head-office day* — the SKAT column — when it has a
+travel-relevant segment and none of them was driven, so a day split between home
+and the head office counts once and a bike counts as not driven.
 
 ## The month grid
 

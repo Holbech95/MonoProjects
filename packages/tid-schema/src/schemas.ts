@@ -67,6 +67,9 @@ export const workSegmentSchema = z.object({
   start: clockTimeSchema.nullable(),
   end: clockTimeSchema.nullable(),
   minutes: minutesSchema.nullable(),
+  // A distance, not a clock: fractional and optional. `default` lets a file
+  // written before rule 10 existed still load; the next write fills it in.
+  km: z.number().min(0).max(10_000).nullable().default(null),
   projectId: z.string(),
   taskTypeId: z.string().nullable(),
 });

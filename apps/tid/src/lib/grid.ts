@@ -11,9 +11,11 @@ import {
   type ISODate,
   type Minutes,
   minutesToClock,
+  type Office,
   resolveBreakMinutes,
   segmentMinutes,
   spanMinutes,
+  type Transport,
   workEntryWorkedMinutes,
   type WorkEntryInput,
   type WorkSegment,
@@ -39,6 +41,8 @@ export interface GridContext {
   norm: Minutes;
   break: BreakRule;
   defaults: GridDefaults;
+  /** The offices, so a driven trip can be priced at the cell that chose it. */
+  offices: readonly Office[];
 }
 
 /**
@@ -56,6 +60,7 @@ export type GridColumn =
   | "task"
   | "office"
   | "transport"
+  | "km"
   | "note"
   | "fraction"
   | "reason";
@@ -128,6 +133,7 @@ export function blankWorkEntry(context: GridContext): WorkEntryInput {
         start,
         end: endTime,
         minutes: null,
+        km: null,
         projectId: context.defaults.projectId,
         taskTypeId: context.defaults.taskTypeId,
       },
@@ -252,9 +258,50 @@ export function readCell(entry: EntryInput | null, segment: number, column: Grid
       return source.officeId;
     case "transport":
       return source.transport;
+    case "km":
+      return source.km;
     default:
       return null;
   }
+}
+
+/**
+ * What the km cell shows: the driven km the record holds, or the office's
+ * distance when it holds none. Rule 10 makes them the same number, so the cell
+ * and the store disagree only between a save and the next one.
+ */
+export function shownKm(
+  segment: Pick<WorkSegment, "officeId" | "transport" | "km">,
+  offices: readonly Office[],
+): number | null {
+  if (segment.transport !== "drove") return null;
+
+  const office = offices.find((row) => row.id === segment.officeId);
+
+  if (!office?.travelRelevant) return null;
+
+  return segment.km ?? office.distanceFromHomeKm ?? null;
+}
+
+/** The office a segment sits at, or undefined for a missing id. */
+export function officeOf(
+  segment: Pick<WorkSegment, "officeId"> | null | undefined,
+  offices: readonly Office[],
+): Office | undefined {
+  return segment === null || segment === undefined
+    ? undefined
+    : offices.find((row) => row.id === segment.officeId);
+}
+
+/** Rule 10 at the cell: an unflagged office is not a trip, so it stores no km. */
+function travelKm(
+  office: Office | undefined,
+  transport: Transport,
+  current: number | null,
+): number | null {
+  if (!office?.travelRelevant || transport !== "drove") return null;
+
+  return current ?? office.distanceFromHomeKm ?? null;
 }
 
 /**
@@ -344,12 +391,43 @@ export function writeCell(
       return withSegment(current, segment, { projectId: String(value ?? "") });
     case "task":
       return withSegment(current, segment, { taskTypeId: value === null ? null : String(value) });
-    case "office":
-      return withSegment(current, segment, { officeId: String(value ?? "") });
-    case "transport":
+    case "office": {
+      const office = context.offices.find((row) => row.id === String(value ?? ""));
+      const row = current.segments[Math.min(segment, current.segments.length - 1)]!;
+      // A place change re-answers how you got there: an unflagged office has no
+      // transport and no km, and a newly chosen flagged office starts from the
+      // transport the row already had (a split day keeps its mode).
+      const transport: Transport = office?.travelRelevant ? row.transport : "none";
+
       return withSegment(current, segment, {
-        transport: (value ?? "none") as WorkSegment["transport"],
+        officeId: String(value ?? ""),
+        transport,
+        // The distance belongs to the place, so a move refills from the new
+        // office rather than keeping the old office's number.
+        km: travelKm(office, transport, null),
       });
+    }
+    case "transport": {
+      const row = current.segments[Math.min(segment, current.segments.length - 1)]!;
+      const transport = (value ?? "none") as Transport;
+      const office = context.offices.find((item) => item.id === row.officeId);
+
+      return withSegment(current, segment, {
+        transport,
+        km: travelKm(office, transport, row.km),
+      });
+    }
+    case "km": {
+      // The office distance is the default, not a ceiling; 0 is allowed (a lift
+      // part of the way) and clears back to the distance when emptied.
+      if (value === null) return withSegment(current, segment, { km: null });
+
+      const km = Number(value);
+
+      return withSegment(current, segment, {
+        km: Number.isFinite(km) ? Math.min(10_000, Math.max(0, km)) : null,
+      });
+    }
     case "note":
       return { ...current, note: String(value ?? "") };
     default:
@@ -439,6 +517,12 @@ export function addSegment(entry: WorkEntryInput, index: number): WorkEntryInput
   const at = Math.min(index, entry.segments.length - 1);
   const source = entry.segments[at]!;
   const others = entry.segments.filter((_, position) => position !== at);
+  // A split is two blocks of one day at one place, not two trips. Only a driven
+  // segment can be double-counted by rule 10 (two `drove` rows at a flagged
+  // office pay two distances), so the second half starts untravelled and the
+  // user re-answers transport if it really moved somewhere else.
+  const secondTravel: Partial<WorkSegment> =
+    source.transport === "drove" ? { transport: "none", km: null } : {};
 
   // Split the chosen segment so the day's total is unchanged: the new row is
   // the other half of it, ready to edit. A duration override is divided between
@@ -466,6 +550,7 @@ export function addSegment(entry: WorkEntryInput, index: number): WorkEntryInput
     };
     const second: WorkSegment = {
       ...source,
+      ...secondTravel,
       start: minutesToClock(middle),
       end: source.end,
       minutes: secondMinutes,
@@ -480,7 +565,11 @@ export function addSegment(entry: WorkEntryInput, index: number): WorkEntryInput
   // Duration-only segment: no times to divide, so the duration is divided.
   const half = Math.round((source.minutes ?? 60) / 2);
   const first: WorkSegment = { ...source, minutes: half };
-  const second: WorkSegment = { ...source, minutes: (source.minutes ?? 60) - half };
+  const second: WorkSegment = {
+    ...source,
+    ...secondTravel,
+    minutes: (source.minutes ?? 60) - half,
+  };
 
   return renumber({
     ...entry,

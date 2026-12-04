@@ -24,8 +24,9 @@ const meta = {
     placeholder: { control: "text" },
     disabled: { control: "boolean" },
     invalid: { control: "boolean" },
+    dense: { control: "boolean" },
   },
-  args: { step: 1, disabled: false, invalid: false },
+  args: { step: 1, disabled: false, invalid: false, dense: false },
 } satisfies Meta<typeof NumberInput>;
 
 export default meta;
@@ -55,6 +56,7 @@ export const Variants: Story = {
         <NumberInput v-model="minutes" :step="15" />
         <NumberInput v-model="km" :min="0" :max="300" />
         <NumberInput :model-value="null" disabled />
+        <NumberInput v-model="km" dense :min="0" :max="300" :step="0.1" />
       </div>
     `,
   }),

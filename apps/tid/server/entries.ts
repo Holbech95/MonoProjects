@@ -90,11 +90,26 @@ function withAbsenceCost(db: Database, input: EntryInput): EntryInput {
   return { ...input, costMinutes, lotId: resolveLotId(db, input.date, input.lotId) };
 }
 
-/** Store order as 0..n-1 whatever order the client sent them in. */
-function normaliseSegments(segments: WorkSegment[]): WorkSegment[] {
+/**
+ * Store order as 0..n-1 whatever order the client sent them in, and settle the
+ * saved km (rule 10): a driven segment at a flagged office carries a number —
+ * the one sent, else the office's distance — and nothing else carries km. A
+ * client that omits km (an older row, or a fill that only wrote transport)
+ * therefore cannot leave the record disagreeing with the SKAT page.
+ */
+function normaliseSegments(db: Database, segments: WorkSegment[]): WorkSegment[] {
   return [...segments]
     .sort((left, right) => left.order - right.order)
-    .map((segment, index) => ({ ...segment, order: index }));
+    .map((segment, index) => {
+      const office = db.offices.find((row) => row.id === segment.officeId);
+      const drove = office?.travelRelevant === true && segment.transport === "drove";
+
+      return {
+        ...segment,
+        order: index,
+        km: drove ? (segment.km ?? office?.distanceFromHomeKm ?? 0) : null,
+      };
+    });
 }
 
 function assertReferences(db: Database, input: EntryInput): void {
@@ -161,11 +176,11 @@ interface EntryMetadata {
   deletedAt: string | null;
 }
 
-function withMetadata(input: EntryInput, metadata: EntryMetadata): Entry {
+function withMetadata(db: Database, input: EntryInput, metadata: EntryMetadata): Entry {
   if (input.kind === "work") {
     return {
       ...input,
-      segments: normaliseSegments(input.segments),
+      segments: normaliseSegments(db, input.segments),
       ...metadata,
     } satisfies WorkEntry;
   }
@@ -189,7 +204,7 @@ export function registerEntries(app: Hono, context: DataContext): void {
       }
 
       const now = new Date().toISOString();
-      const created = withMetadata(prepared, {
+      const created = withMetadata(db, prepared, {
         id: `entry-${randomUUID()}`,
         createdAt: now,
         updatedAt: now,
@@ -230,7 +245,7 @@ export function registerEntries(app: Hono, context: DataContext): void {
 
       const index = db.entries.findIndex((row) => row.id === occupant.id);
       const before = db.entries[index]!;
-      const after = withMetadata(prepared, {
+      const after = withMetadata(db, prepared, {
         id: before.id,
         createdAt: before.createdAt,
         updatedAt: new Date().toISOString(),

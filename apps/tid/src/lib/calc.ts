@@ -14,6 +14,8 @@ import {
   type Settings,
   sortByEffectiveFrom,
   startOfISOWeek,
+  travelDay,
+  type TravelDay,
   type VacationLot,
   type VacationYear,
 } from "@monoprojects/tid-schema";
@@ -101,32 +103,13 @@ export interface DaySummary {
   drove: boolean;
 }
 
-interface DayTravel {
-  km: number;
-  travelRelevant: boolean;
-  drove: boolean;
-}
+/** Rule 10: the day's travel-relevant segments, or null when it has none. */
+function dayTravel(db: Database, entry: Entry | null): TravelDay | null {
+  if (entry === null || entry.kind !== "work") return null;
 
-/** Rule 10: only a `travelRelevant` office pays, and only a driven trip pays km. */
-function dayTravel(db: Database, entry: Entry | null): DayTravel {
-  const result: DayTravel = { km: 0, travelRelevant: false, drove: false };
+  const day = travelDay(entry.segments, db.offices);
 
-  if (entry === null || entry.kind !== "work") return result;
-
-  for (const segment of entry.segments) {
-    const office = db.offices.find((row) => row.id === segment.officeId);
-
-    if (!office?.travelRelevant) continue;
-
-    result.travelRelevant = true;
-
-    if (segment.transport === "drove") {
-      result.drove = true;
-      result.km += office.distanceFromHomeKm ?? 0;
-    }
-  }
-
-  return result;
+  return day.travelled ? day : null;
 }
 
 export function daySummary(db: Database, date: ISODate, today: ISODate): DaySummary {
@@ -144,9 +127,9 @@ export function daySummary(db: Database, date: ISODate, today: ISODate): DaySumm
     specialDays: entry?.kind === "special_leave" ? entry.fraction : 0,
     sickDays: entry?.kind === "sick" ? entry.fraction : 0,
     flexOffDays: entry?.kind === "flex_off" ? entry.fraction : 0,
-    km: travel.km,
-    travelRelevant: travel.travelRelevant,
-    drove: travel.drove,
+    km: travel?.km ?? 0,
+    travelRelevant: travel !== null,
+    drove: travel?.drove ?? false,
   };
 }
 
@@ -668,16 +651,132 @@ export function sickStats(db: Database, year: number): SickStats {
   return stats;
 }
 
+/** One date with at least one travel-relevant segment. */
+export interface TripDay extends TravelDay {
+  date: ISODate;
+}
+
+/** Rule 10 for one date: every travel-relevant segment, with its office and km. */
+export function tripOn(db: Database, date: ISODate): TripDay | null {
+  const day = dayTravel(db, liveEntry(db, date));
+
+  return day === null ? null : { ...day, date };
+}
+
+/**
+ * Every trip in a month, one entry per date — the SKAT page and the km table
+ * both read this, so a day with two segments at the head office is one row.
+ */
+export function tripsForMonth(db: Database, year: number, month: number): TripDay[] {
+  const { first, last } = monthBounds(year, month);
+  const trips: TripDay[] = [];
+
+  for (const date of eachDate(first, last)) {
+    const trip = tripOn(db, date);
+    if (trip !== null) trips.push(trip);
+  }
+
+  return trips;
+}
+
+export interface KmOfficeRow {
+  officeId: string;
+  officeName: string;
+  /** Index 0 = January. */
+  months: number[];
+  total: number;
+}
+
+export interface KmTotals {
+  year: number;
+  /** One row per office that had a driven trip this year, by name. */
+  offices: KmOfficeRow[];
+  /** Twelve monthly totals, index 0 = January. */
+  months: number[];
+  total: number;
+}
+
+/** Rule 10: km driven, by office and by month. */
+export function kmTotals(db: Database, year: number): KmTotals {
+  const rows = new Map<string, KmOfficeRow>();
+  const months = Array.from({ length: 12 }, () => 0);
+
+  for (let month = 1; month <= 12; month += 1) {
+    for (const trip of tripsForMonth(db, year, month)) {
+      for (const segment of trip.segments) {
+        if (segment.km === 0) continue;
+
+        const row = rows.get(segment.officeId) ?? {
+          officeId: segment.officeId,
+          officeName: segment.officeName,
+          months: Array.from({ length: 12 }, () => 0),
+          total: 0,
+        };
+
+        row.months[month - 1] = (row.months[month - 1] ?? 0) + segment.km;
+        row.total += segment.km;
+        months[month - 1] = (months[month - 1] ?? 0) + segment.km;
+        rows.set(segment.officeId, row);
+      }
+    }
+  }
+
+  const offices = [...rows.values()].sort((left, right) =>
+    left.officeName.localeCompare(right.officeName),
+  );
+
+  return { year, offices, months, total: months.reduce((total, km) => total + km, 0) };
+}
+
+export interface SkatMonthRow {
+  year: number;
+  month: number;
+  /** Days at a travel-relevant office where nothing was driven — the SKAT day. */
+  days: number;
+  /** Days with any travel-relevant segment. */
+  trips: number;
+  km: number;
+}
+
+export interface SkatYear {
+  year: number;
+  months: SkatMonthRow[];
+  days: number;
+  trips: number;
+  km: number;
+}
+
+/**
+ * The befordring answer for a calendar year: how many days each month had a
+ * travel-relevant office with no driving, beside the km actually driven.
+ */
+export function skatYear(db: Database, year: number): SkatYear {
+  const months: SkatMonthRow[] = [];
+
+  for (let month = 1; month <= 12; month += 1) {
+    const trips = tripsForMonth(db, year, month);
+
+    months.push({
+      year,
+      month,
+      days: trips.filter((trip) => trip.headOffice).length,
+      trips: trips.length,
+      km: trips.reduce((total, trip) => total + trip.km, 0),
+    });
+  }
+
+  return {
+    year,
+    months,
+    days: months.reduce((total, row) => total + row.days, 0),
+    trips: months.reduce((total, row) => total + row.trips, 0),
+    km: months.reduce((total, row) => total + row.km, 0),
+  };
+}
+
 /** Rule 10: days at a travel-relevant office that were not driven — the SKAT day. */
 export function headOfficeDays(db: Database, year: number): number {
-  const prefix = `${year}-`;
-
-  return db.entries.filter((entry) => {
-    if (entry.deletedAt !== null || !entry.date.startsWith(prefix)) return false;
-
-    const travel = dayTravel(db, entry);
-    return travel.travelRelevant && !travel.drove;
-  }).length;
+  return skatYear(db, year).days;
 }
 
 // ── year view ──────────────────────────────────────────────

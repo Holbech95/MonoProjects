@@ -323,7 +323,13 @@ function segment(
   projectId: string,
   taskTypeId: string | null,
 ): WorkSegment {
-  return { order, officeId, transport, start, end, minutes: null, projectId, taskTypeId };
+  const office = offices.find((row) => row.id === officeId);
+  // Rule 10 in the fixture: a driven trip to a flagged office carries the
+  // office's distance, and nothing else carries km.
+  const km =
+    office?.travelRelevant && transport === "drove" ? (office.distanceFromHomeKm ?? null) : null;
+
+  return { order, officeId, transport, start, end, minutes: null, km, projectId, taskTypeId };
 }
 
 function workEntry(

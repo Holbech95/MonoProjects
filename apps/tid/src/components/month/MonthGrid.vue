@@ -57,6 +57,7 @@ const normFor = (date: ISODate) => dayNormMinutes(settings.value, date, holidays
 const breakRuleFor = (date: ISODate) => breakRuleOn(settings.value, date);
 
 const defaults = computed(() => gridDefaults(store.database!));
+const offices = computed(() => store.database?.offices ?? []);
 
 // ── layout state ───────────────────────────────────────────
 const collapsedWeeks = ref(new Set<string>());
@@ -184,6 +185,7 @@ function createDay(date: ISODate): void {
       norm: normFor(date),
       break: breakRuleFor(date),
       defaults: defaults.value,
+      offices: offices.value,
     }),
   );
 }
@@ -396,6 +398,7 @@ function fillSelection(): void {
         norm: normFor(plan.date),
         break: breakRuleFor(plan.date),
         defaults: defaults.value,
+        offices: offices.value,
       }),
     );
   }

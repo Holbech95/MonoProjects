@@ -29,6 +29,7 @@ function segment(overrides: Partial<WorkSegment> = {}): WorkSegment {
     start: "08:00",
     end: "16:00",
     minutes: null,
+    km: null,
     projectId: "project-2412",
     taskTypeId: null,
     ...overrides,

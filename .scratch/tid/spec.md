@@ -93,6 +93,7 @@ export interface WorkSegment {
   start: ClockTime | null; // null when only a duration is known
   end: ClockTime | null;
   minutes: Minutes | null; // set only to override the start/end span
+  km: number | null; // driven km at a travel-relevant office; null = the office's distance
   projectId: string;
   taskTypeId: string | null;
 }
@@ -251,7 +252,7 @@ Derived (computed, never stored): `DayRow`, `WeekSummary`, `MonthSummary`, `Year
 7. **Vacation spend**: cost = day norm × fraction, expressed in days = fraction. Lot chosen at save time: special first (it can't carry), then statutory by nearest expiry; manual override allowed and stored on the entry.
 8. **Year-end close** (manual, per vacation year): preview shows expiring days; carry = `min(statutory leftover, 5)`; confirming writes a `carried` lot into the new window, records `forfeitedDays`, and carries the flex balance. Nothing is destroyed silently. A closed window's spend is frozen: a booking there can edit its note or reason, but not its lot, fraction or kind, and it cannot be created, deleted or restored — a manual lot override applies to open windows.
 9. **Flex corrections**: dated `FlexAdjustment` rows fold into the running balance. Months before the correction date keep their old number.
-10. **Travel**: a segment at a `travelRelevant` office is a trip. km = `office.distanceFromHomeKm` when `transport === 'drove'`. A day counts as a _non-driven head-office day_ when it has at least one travel-relevant segment and none of them is `drove`.
+10. **Travel**: a segment at a `travelRelevant` office is a trip. km = the segment's own `km` when it has one, else `office.distanceFromHomeKm`, and only when `transport === 'drove'`; a segment at an unflagged office carries none. A day counts as a _non-driven head-office day_ when it has at least one travel-relevant segment and none of them is `drove`.
 11. **Holidays**: Danish public holidays generated for 2025–2035 (Easter computed, not tabulated), editable per year, Store Bededag excluded by default, plus manual company days with a custom `normMinutes`.
 12. **Delete** = `deletedAt` (soft), restorable; the change log keeps the before/after.
 
