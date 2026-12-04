@@ -108,6 +108,14 @@ history's lot selector is disabled on closed rows, and the close record's date
 is the local day rather than the UTC slice. `spec.md` rule 8 now states the
 frozen-spend rule._
 
+_Fifth round, fixed in `c133aff`: `costMinutes` was recomputed on every save, so
+reassigning a lot re-costed the day under the norm in force now — not the
+snapshot the spec describes. A day consumed its date and fraction; a lot, kind
+or note change consumes nothing new, so the stored `costMinutes` survives any
+edit that keeps the day and its fraction, and only a new day or a changed
+fraction is costed fresh. Probed with a retroactive 480-minute norm: lot change
+200 with cost still 450, note edit still 450, fraction 0.5 recomputed to 240._
+
 ## Read first
 
 `.scratch/tid/spec.md` — §4 rules 4–9 (contribution, counted days, accrual, spend, close, corrections) and §5 (home, year, vacation, close screens).
