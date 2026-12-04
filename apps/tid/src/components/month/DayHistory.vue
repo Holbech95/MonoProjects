@@ -9,7 +9,7 @@ import type {
 import { Badge, Button, Dialog, EmptyState } from "@monoprojects/ui";
 import { onMounted, ref } from "vue";
 
-import { localeTag, t, tKind, type MessageKey } from "../../i18n";
+import { localeTag, t, tAction, tKind } from "../../i18n";
 import { toEntryInput } from "../../lib/grid";
 import { ApiFailure, useDatabaseStore } from "../../stores/db";
 
@@ -57,7 +57,7 @@ function describe(record: ChangeRecord): string {
 }
 
 function actionLabel(action: ChangeRecord["action"]): string {
-  return t(`history.action.${action}` as MessageKey);
+  return tAction(action);
 }
 
 function stamp(at: string): string {

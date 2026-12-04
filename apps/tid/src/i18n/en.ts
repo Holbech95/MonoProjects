@@ -107,7 +107,8 @@ const en = {
   "home.attention": "Needs attention",
   "home.unlogged.one": "{count} weekday without an entry in the last 14 days.",
   "home.unlogged.other": "{count} weekdays without an entry in the last 14 days.",
-  "home.expiring": "{days} d across {year} expire on {date} — {daysLeft} days.",
+  "home.expiring.one": "{days} d across {year} expire on {date} — in {count} day.",
+  "home.expiring.other": "{days} d across {year} expire on {date} — in {count} days.",
   "home.carryCap":
     "{days} d of statutory leave left in {year} — only {cap} can carry into the next year.",
   "home.watch": "Watch",

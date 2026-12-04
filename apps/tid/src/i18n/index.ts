@@ -1,4 +1,4 @@
-import type { AbsenceKind, VacationLot } from "@monoprojects/tid-schema";
+import type { AbsenceKind, ChangeRecord, VacationLot } from "@monoprojects/tid-schema";
 import { ref } from "vue";
 
 import da from "./da";
@@ -24,6 +24,12 @@ const TYPE_KEYS: Record<AbsenceKind | "work", MessageKey> = {
   special_leave: "type.special_leave",
   sick: "type.sick",
   flex_off: "type.flex_off",
+};
+
+const ACTION_KEYS: Record<ChangeRecord["action"], MessageKey> = {
+  create: "history.action.create",
+  update: "history.action.update",
+  delete: "history.action.delete",
 };
 
 const LOT_KEYS: Record<VacationLot["kind"], MessageKey> = {
@@ -103,6 +109,12 @@ export function t(key: MessageKeyOrPlural, params?: Record<string, string | numb
 export function tKind(kind: string): string {
   const key = (TYPE_KEYS as Record<string, MessageKey | undefined>)[kind];
   return key === undefined ? kind : t(key);
+}
+
+/** `t("history.action.update")` for a change-log action. */
+export function tAction(action: string): string {
+  const key = (ACTION_KEYS as Record<string, MessageKey | undefined>)[action];
+  return key === undefined ? action : t(key);
 }
 
 /** `t("lotKind.special")` for a vacation lot kind. */

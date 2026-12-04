@@ -106,7 +106,7 @@ const attention = computed<Attention[]>(() => {
           days: formatDays(days),
           year: year.id,
           date: formatDate(expiresOn),
-          daysLeft: daysLeft ?? 0,
+          count: daysLeft ?? 0,
         }),
         to: "/vacation",
       });

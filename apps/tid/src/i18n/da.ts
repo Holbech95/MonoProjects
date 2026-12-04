@@ -107,7 +107,8 @@ const da: Record<MessageKey, string> = {
   "home.attention": "Kræver opmærksomhed",
   "home.unlogged.one": "{count} hverdag uden registrering de seneste 14 dage.",
   "home.unlogged.other": "{count} hverdage uden registrering de seneste 14 dage.",
-  "home.expiring": "{days} d i {year} udløber den {date} — om {daysLeft} dage.",
+  "home.expiring.one": "{days} d i {year} udløber den {date} — om {count} dag.",
+  "home.expiring.other": "{days} d i {year} udløber den {date} — om {count} dage.",
   "home.carryCap":
     "{days} d lovpligtig ferie tilbage i {year} — kun {cap} kan overføres til næste år.",
   "home.watch": "Hold øje",
