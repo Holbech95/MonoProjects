@@ -22,6 +22,7 @@ import {
   cellColumn,
   gridDefaults,
   readCell,
+  withBreakResolved,
   writeCell,
 } from "../../lib/grid";
 import { useDatabaseStore } from "../../stores/db";
@@ -165,7 +166,12 @@ const isWeekend = (date: ISODate) => [0, 6].includes(weekdayOf(date));
 
 function isThin(date: ISODate): boolean {
   if (props.session.entryFor(date) !== null) return false;
-  return isWeekend(date) || holidayOf(date) !== null;
+  if (isWeekend(date)) return true;
+
+  // A holiday with a norm of its own (a half day) is a working day: it gets a
+  // full row so its norm can be met. Only a free day collapses.
+  const holiday = holidayOf(date);
+  return holiday !== null && holiday.normMinutes === 0;
 }
 
 function createDay(date: ISODate): void {
@@ -412,7 +418,14 @@ function copyPrevious(): void {
 
   const copy = JSON.parse(JSON.stringify(entry)) as EntryInput;
   copy.date = source.date;
-  props.session.edit(source.date, copy);
+
+  // The copy lands on different times, so its break is resolved for those
+  // times: copying a 08:00–16:00 day onto a 08:00–13:00 one must read 5:00,
+  // not the 30-minute deduction the source carried.
+  const settled =
+    copy.kind === "work" ? withBreakResolved(copy, entry, breakRuleFor(copy.date)) : copy;
+
+  props.session.edit(source.date, settled);
 }
 
 function kindOf(date: ISODate): "work" | "absence" | null {
@@ -453,46 +466,50 @@ watch(
       </thead>
       <tbody @keydown="onKeydown" @focusin="onFocusIn" @mousedown="onMousedown">
         <template v-for="week in weeks" :key="week.key">
-          <template v-for="date in week.days" :key="date">
-            <TableRow v-if="isThin(date)" variant="muted">
-              <TableCell dense>
-                <span class="whitespace-nowrap font-medium">{{ dayLabel(date) }}</span>
-                <span v-if="holidayOf(date)" class="ml-1 text-xs">{{ holidayOf(date)?.name }}</span>
-              </TableCell>
-              <TableCell dense numeric>
-                <span class="text-xs">{{ week.week }}</span>
-              </TableCell>
-              <TableCell dense :colspan="10">
-                <span class="text-xs">{{ holidayOf(date) ? "Holiday" : "Weekend" }}</span>
-              </TableCell>
-              <TableCell dense>
-                <div class="flex justify-end">
-                  <IconButton label="Log time on this day" size="sm" @click="createDay(date)">
-                    <span aria-hidden="true" class="text-sm leading-none">＋</span>
-                  </IconButton>
-                </div>
-              </TableCell>
-            </TableRow>
+          <template v-if="!collapsedWeeks.has(week.key)">
+            <template v-for="date in week.days" :key="date">
+              <TableRow v-if="isThin(date)" variant="muted">
+                <TableCell dense>
+                  <span class="whitespace-nowrap font-medium">{{ dayLabel(date) }}</span>
+                  <span v-if="holidayOf(date)" class="ml-1 text-xs">{{
+                    holidayOf(date)?.name
+                  }}</span>
+                </TableCell>
+                <TableCell dense numeric>
+                  <span class="text-xs">{{ week.week }}</span>
+                </TableCell>
+                <TableCell dense :colspan="10">
+                  <span class="text-xs">{{ holidayOf(date) ? "Holiday" : "Weekend" }}</span>
+                </TableCell>
+                <TableCell dense>
+                  <div class="flex justify-end">
+                    <IconButton label="Log time on this day" size="sm" @click="createDay(date)">
+                      <span aria-hidden="true" class="text-sm leading-none">＋</span>
+                    </IconButton>
+                  </div>
+                </TableCell>
+              </TableRow>
 
-            <DayRow
-              v-else
-              :date="date"
-              :entry="session.entryFor(date)"
-              :norm="normFor(date)"
-              :break-rule="breakRuleFor(date)"
-              :holiday-name="holidayOf(date)?.name ?? null"
-              :today="today"
-              :in-month="date.startsWith(monthPrefix)"
-              :main-row="rowOf.get(date) ?? 0"
-              :expanded="expandedDays.has(date)"
-              :defaults="defaults"
-              :selection="selection"
-              @edit="session.edit(date, $event)"
-              @toggle="toggleDay(date)"
-              @expand="openDay(date)"
-              @remove="session.edit(date, null)"
-              @history="historyDate = date"
-            />
+              <DayRow
+                v-else
+                :date="date"
+                :entry="session.entryFor(date)"
+                :norm="normFor(date)"
+                :break-rule="breakRuleFor(date)"
+                :holiday-name="holidayOf(date)?.name ?? null"
+                :today="today"
+                :in-month="date.startsWith(monthPrefix)"
+                :main-row="rowOf.get(date) ?? 0"
+                :expanded="expandedDays.has(date)"
+                :defaults="defaults"
+                :selection="selection"
+                @edit="session.edit(date, $event)"
+                @toggle="toggleDay(date)"
+                @expand="openDay(date)"
+                @remove="session.edit(date, null)"
+                @history="historyDate = date"
+              />
+            </template>
           </template>
 
           <TableRow variant="summary">

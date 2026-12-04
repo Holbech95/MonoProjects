@@ -1,4 +1,4 @@
-import { ruleAt } from "./rules.ts";
+import { ruleAt, sortByEffectiveFrom } from "./rules.ts";
 import type {
   BreakRule,
   ClockTime,
@@ -78,12 +78,16 @@ export function resolveBreakMinutes(
   return span > rule.thresholdMinutes ? rule.defaultMinutes : 0;
 }
 
-/** Rule 2: segment minutes minus the day's resolved break. */
+/**
+ * Rule 2: segment minutes minus the day's break. Rule 3 makes `breakTaken` the
+ * authority: a day whose break was not taken deducts nothing, whatever number
+ * is stored on it (the number is kept so unticking and reticking is lossless).
+ */
 export function workEntryWorkedMinutes(entry: WorkEntryInput): Minutes {
-  return (
-    entry.segments.reduce((total, segment) => total + segmentMinutes(segment), 0) -
-    entry.breakMinutes
-  );
+  const gross = entry.segments.reduce((total, segment) => total + segmentMinutes(segment), 0);
+  const deduction = entry.breakTaken ? entry.breakMinutes : 0;
+
+  return gross - deduction;
 }
 
 /** An absence is not work: the Hours column shows its credit, not a total. */
@@ -101,7 +105,17 @@ export function dayNormMinutes(settings: Settings, date: ISODate, holidays: Holi
 
   if (weekday === 0 || weekday === 6) return 0;
 
-  return ruleAt(settings.norms, date).weekdayMinutes[weekday - 1] ?? 0;
+  // A date older than every rule (the grid renders whole ISO weeks, so January
+  // starts in December) falls back to the earliest schedule rather than
+  // throwing inside a render and blanking the month.
+  let rule;
+  try {
+    rule = ruleAt(settings.norms, date);
+  } catch {
+    rule = sortByEffectiveFrom(settings.norms)[0]!;
+  }
+
+  return rule.weekdayMinutes[weekday - 1] ?? 0;
 }
 
 /**

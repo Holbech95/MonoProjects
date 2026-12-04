@@ -176,6 +176,10 @@ describe("worked minutes", () => {
     expect(workEntryWorkedMinutes(workEntry({ breakMinutes: 45 }))).toBe(435);
   });
 
+  it("deducts nothing when the break was not taken, whatever number is stored", () => {
+    expect(workEntryWorkedMinutes(workEntry({ breakTaken: false, breakMinutes: 30 }))).toBe(480);
+  });
+
   it("counts an absence as zero worked", () => {
     expect(entryWorkedMinutes(absenceEntry())).toBe(0);
   });
@@ -206,6 +210,12 @@ describe("dayNormMinutes", () => {
   it("lets a holiday override the weekday", () => {
     expect(dayNormMinutes(database.settings, "2026-09-03", holidays)).toBe(0);
     expect(dayNormMinutes(database.settings, "2026-09-04", holidays)).toBe(210);
+  });
+
+  it("falls back to the earliest schedule for a date before every rule", () => {
+    // The grid renders whole ISO weeks, so January 2026 starts in December 2025,
+    // which predates the 2026-effective rule this database was created with.
+    expect(dayNormMinutes(database.settings, "2025-12-29", [])).toBe(450);
   });
 });
 

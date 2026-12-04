@@ -157,7 +157,7 @@ function fillWeekdays(): void {
 
 // ── undo / redo ────────────────────────────────────────────
 function onKeydown(event: KeyboardEvent): void {
-  if (!(event.ctrlKey || event.metaKey)) return;
+  if (!(event.ctrlKey || event.metaKey) || event.repeat) return;
 
   const target = event.target instanceof HTMLElement ? event.target : null;
 

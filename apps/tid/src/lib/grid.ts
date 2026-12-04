@@ -14,6 +14,7 @@ import {
   resolveBreakMinutes,
   ruleAt,
   segmentMinutes,
+  spanMinutes,
   workEntryWorkedMinutes,
   type Settings,
   sortByEffectiveFrom,
@@ -117,6 +118,7 @@ export function breakRuleOn(settings: Settings, date: ISODate): BreakRule {
 
 // ── building a day ─────────────────────────────────────────
 const DAY_START = 8 * 60;
+const QUARTER = 15;
 
 /**
  * A fresh work day sized to the norm: 08:00 plus the norm plus the default
@@ -303,15 +305,25 @@ export function writeCell(
 
   switch (column) {
     case "start":
-      return settled(
-        withSegment(current, segment, { start: asTime(value), minutes: null }),
+      return retimed(
+        settleTimes(
+          withSegment(current, segment, { start: asTime(value), minutes: null }),
+          current,
+          segment,
+        ),
         current,
+        segment,
         context,
       );
     case "end":
-      return settled(
-        withSegment(current, segment, { end: asTime(value), minutes: null }),
+      return retimed(
+        settleTimes(
+          withSegment(current, segment, { end: asTime(value), minutes: null }),
+          current,
+          segment,
+        ),
         current,
+        segment,
         context,
       );
     case "hours":
@@ -338,6 +350,38 @@ export function writeCell(
   }
 }
 
+/**
+ * The schema allows a segment with both times or only a duration, never one
+ * time. Clearing a single field (to retype it, or as a clear) would otherwise
+ * send `{ start: null, end: "16:00" }`, which the server refuses — so the pair
+ * collapses into a duration-only segment holding the span it had.
+ */
+function settleTimes(
+  next: WorkEntryInput,
+  previous: WorkEntryInput,
+  index: number,
+): WorkEntryInput {
+  const at = Math.min(index, next.segments.length - 1);
+  const row = next.segments[at]!;
+
+  if ((row.start === null) === (row.end === null)) return next;
+
+  // The duration is the gross span the pair had, so the day's break still
+  // applies once. A pair that was already duration-only keeps its number.
+  const before = previous.segments[at]!;
+  const duration =
+    before.start !== null && before.end !== null
+      ? spanMinutes(before.start, before.end)
+      : segmentMinutes(before);
+
+  return {
+    ...next,
+    segments: next.segments.map((item, position) =>
+      position === at ? { ...item, start: null, end: null, minutes: duration } : item,
+    ),
+  };
+}
+
 function asTime(value: unknown): ClockTime | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
@@ -349,6 +393,24 @@ function withMinutes(
 ): WorkSegment[] {
   const at = Math.min(index, segments.length - 1);
   return segments.map((segment, position) => (position === at ? { ...segment, minutes } : segment));
+}
+
+/**
+ * A day that still has times re-resolves its break; one that just became
+ * duration-only keeps the break it had, because rule 3 reads a span it no
+ * longer has.
+ */
+function retimed(
+  next: WorkEntryInput,
+  previous: WorkEntryInput,
+  index: number,
+  context: GridContext,
+): WorkEntryInput {
+  const row = next.segments[Math.min(index, next.segments.length - 1)]!;
+
+  if (row.start === null && row.end === null) return next;
+
+  return settled(next, previous, context);
 }
 
 /** Re-resolve the break after a time change, keeping a manual override. */
@@ -368,16 +430,36 @@ export function addSegment(entry: WorkEntryInput, index: number): WorkEntryInput
   const source = entry.segments[at]!;
   const others = entry.segments.filter((_, position) => position !== at);
 
-  // Split the chosen segment down the middle so the day's total is unchanged
-  // and the new row is the other half of it, ready to edit.
+  // Split the chosen segment so the day's total is unchanged: the new row is
+  // the other half of it, ready to edit. A duration override is divided between
+  // the halves rather than copied onto both (rule 2 would count it twice) or
+  // dropped (the total would jump).
   if (source.start !== null && source.end !== null) {
     const start = clockToMinutes(source.start) ?? 0;
-    const end = clockToMinutes(source.end) ?? 0;
-    const span = (end - start + 1440) % 1440;
-    const middle = start + Math.round(span / 30) * 15;
+    const span = spanMinutes(source.start, source.end);
 
-    const first: WorkSegment = { ...source, end: minutesToClock(middle) };
-    const second: WorkSegment = { ...source, start: minutesToClock(middle), end: source.end };
+    if (span < 2 * QUARTER) return entry;
+
+    const middle =
+      start +
+      Math.min(span - QUARTER, Math.max(QUARTER, Math.round(span / (QUARTER * 2)) * QUARTER));
+
+    const [firstMinutes, secondMinutes] =
+      source.minutes === null
+        ? [null, null]
+        : [Math.round(source.minutes / 2), source.minutes - Math.round(source.minutes / 2)];
+
+    const first: WorkSegment = {
+      ...source,
+      end: minutesToClock(middle),
+      minutes: firstMinutes,
+    };
+    const second: WorkSegment = {
+      ...source,
+      start: minutesToClock(middle),
+      end: source.end,
+      minutes: secondMinutes,
+    };
 
     return renumber({
       ...entry,
@@ -385,8 +467,15 @@ export function addSegment(entry: WorkEntryInput, index: number): WorkEntryInput
     });
   }
 
-  const copy: WorkSegment = { ...source, start: null, end: null, minutes: source.minutes ?? 60 };
-  return renumber({ ...entry, segments: [...others.slice(0, at), copy, ...others.slice(at)] });
+  // Duration-only segment: no times to divide, so the duration is divided.
+  const half = Math.round((source.minutes ?? 60) / 2);
+  const first: WorkSegment = { ...source, minutes: half };
+  const second: WorkSegment = { ...source, minutes: (source.minutes ?? 60) - half };
+
+  return renumber({
+    ...entry,
+    segments: [...others.slice(0, at), first, second, ...others.slice(at)],
+  });
 }
 
 export function removeSegment(entry: WorkEntryInput, index: number): WorkEntryInput | null {
