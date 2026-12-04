@@ -1,8 +1,37 @@
 # 04 — Balance arithmetic, home, year view, vacation, year close
 
-Status: open
+Status: done
 Type: task
 Blocked by: 03
+
+_Delivered in `581f5ed`. Acceptance ran against the mock fixture (`data-mock/`,
+never `data/`), which is disposable and was reseeded afterwards._
+
+_Hand-check, sanity output vs an independent Python recomputation from
+`data-mock/db.json` (no import of `calc.ts`): every month of the window matched
+digit for digit, e.g. November 2026 `worked 119:00 · norm 155:30 · balance
+-6:30`, and the window 2026-09-01 → 2026-12-04 `worked 440:00 · norm 510:30 ·
+balance -18:00`. Lot rows matched too, at the two decimals the tool prints
+(`2.08` shown for a stored `25/12 = 2.0833`)._
+
+_Close of 2026-27 on the fixture: statutory leftover 17.9996 → carried 5,
+forfeited 12.9996, `yearCloses` record with `flexCarriedMinutes = -3555`, old
+year stamped `closedAt`, a `carried` lot of 5 d in 2027-28 expiring 2028-12-31,
+and the flex balance unchanged (delta 0). A settings change that would move a
+lot with spend (25 → 30 statutory days) was refused 409 with the conflicting
+lots named. A correction dated 2026-11-15 moved today's balance by +60 and left
+the balance as of 2026-10-31 untouched._
+
+_Deviation worth naming: under rule 4 a vacation day is balance-neutral, so the
+"future vacation entry counts in the balance today" acceptance moves the
+ledger, not the total — `countsTowardBalance` flips false → true and
+remaining/scheduled move by one day, while a future flex-off of the same shape
+moves today's total by −7:30. The fixture was also changed to spend lots by
+their accrual month and never below zero, and `calc.ts` starts a running
+balance at the first tracked day (a norm rule's start date is an expectation,
+not the beginning of the record). Ledger materialisation and the close are
+system history records (`VacationLot`/`YearClose`), so they do not append to
+the `ChangeRecord` union that has no vacation entity._
 
 ## Read first
 
