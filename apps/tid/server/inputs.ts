@@ -162,6 +162,24 @@ export type EntryInputDriftCheck = [
   Assert<EntryInput extends z.infer<typeof entryInputSchema> ? true : false>,
 ];
 
+/** `POST /api/flex/adjustments` — a dated correction, signed and non-zero. */
+export const flexAdjustmentCreateSchema = z.object({
+  effectiveOn: isoDateSchema,
+  minutes: z
+    .number()
+    .int()
+    .min(-24 * 60)
+    .max(24 * 60)
+    .refine((value) => value !== 0, "A correction needs a non-zero amount"),
+  reason: z.string().trim().max(500),
+});
+
+/** `POST /api/vacation/close-year` — the id names the window, the note is free text. */
+export const closeRequestSchema = z.object({
+  vacationYearId: z.string().min(1),
+  note: z.string().max(500).default(""),
+});
+
 // ── settings ───────────────────────────────────────────────
 const vacationPatchSchema = vacationConfigSchema
   .omit({ monthlyDayOverrides: true })

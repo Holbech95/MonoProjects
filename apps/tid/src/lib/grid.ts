@@ -12,15 +12,16 @@ import {
   type Minutes,
   minutesToClock,
   resolveBreakMinutes,
-  ruleAt,
   segmentMinutes,
   spanMinutes,
   workEntryWorkedMinutes,
-  type Settings,
-  sortByEffectiveFrom,
   type WorkEntryInput,
   type WorkSegment,
 } from "@monoprojects/tid-schema";
+
+import { breakRuleOn } from "./calc";
+
+export { breakRuleOn };
 
 /**
  * The grid's cell model: everything the month table does to one day's entry.
@@ -104,17 +105,9 @@ export function gridDefaults(database: Database): GridDefaults {
 }
 
 /**
- * The break rule in force on a date. A date older than every rule falls back to
- * the earliest one instead of throwing: the grid must still render a year that
- * predates the current rules.
+ * The break rule in force on a date lives with the rest of the arithmetic, in
+ * `calc.ts`; the grid re-exports it because the month view imports it here.
  */
-export function breakRuleOn(settings: Settings, date: ISODate): BreakRule {
-  try {
-    return ruleAt(settings.breaks, date);
-  } catch {
-    return sortByEffectiveFrom(settings.breaks)[0]!;
-  }
-}
 
 // ── building a day ─────────────────────────────────────────
 const DAY_START = 8 * 60;
@@ -193,7 +186,11 @@ export function withKind(
     ...absence,
     fraction: previous.fraction,
     costMinutes: previous.costMinutes,
-    lotId: kind === "sick" || kind === "flex_off" ? null : previous.lotId,
+    // A lot belongs to the booking it was resolved for. Changing the kind lets
+    // the server resolve again (special first, then statutory), because a
+    // statutory lot chosen for a vacation day is not the right lot for special
+    // leave — and a manual override for the old kind would be a lie.
+    lotId: null,
     sickCategory: kind === "sick" ? (previous.sickCategory ?? absence.sickCategory) : null,
     reason: previous.reason,
     note,

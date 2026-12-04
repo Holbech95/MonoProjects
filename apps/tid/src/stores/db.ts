@@ -2,6 +2,7 @@ import type {
   Database,
   Entry,
   EntryInput,
+  FlexAdjustment,
   Holiday,
   HolidayInput,
   ISODate,
@@ -13,17 +14,24 @@ import type {
   SettingsPatch,
   TaskType,
   TaskTypeInput,
+  VacationLot,
+  VacationYear,
+  YearClose,
 } from "@monoprojects/tid-schema";
 import { defineStore } from "pinia";
 
 export type {
   Entry,
   EntryInput,
+  FlexAdjustment,
   HolidayInput,
   OfficeInput,
   ProjectInput,
   SettingsPatch,
   TaskTypeInput,
+  VacationLot,
+  VacationYear,
+  YearClose,
 } from "@monoprojects/tid-schema";
 
 export type DataMode = "real" | "mock";
@@ -267,6 +275,36 @@ export const useDatabaseStore = defineStore("database", {
       if (this.database) {
         this.database.holidays = this.database.holidays.filter((holiday) => holiday.id !== deleted);
       }
+    },
+
+    // ── flex corrections ───────────────────────────────────
+    async createFlexAdjustment(input: { effectiveOn: ISODate; minutes: number; reason: string }) {
+      const { adjustment } = await request<{ adjustment: FlexAdjustment }>(
+        "POST",
+        "/api/flex/adjustments",
+        input,
+      );
+
+      if (this.database) this.database.flexAdjustments.push(adjustment);
+
+      return adjustment;
+    },
+
+    // ── vacation close ─────────────────────────────────────
+    /**
+     * The close writes lots, a `YearClose` and the year's `closedAt`, so the
+     * response is not enough to patch in: reload the whole file.
+     */
+    async closeVacationYear(vacationYearId: string, note = "") {
+      const result = await request<{ close: YearClose; lot: VacationLot; next: VacationYear }>(
+        "POST",
+        "/api/vacation/close-year",
+        { vacationYearId, note },
+      );
+
+      await this.load();
+
+      return result;
     },
   },
 });

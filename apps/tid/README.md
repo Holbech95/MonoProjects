@@ -6,8 +6,50 @@ disk. No auth, no cloud, no multi-user.
 
 Design and milestones live in the owning repo: `.scratch/tid/spec.md` and
 `.scratch/tid/issues/`. Ticket 01 delivered the scaffold, 02 the settings
-catalogues and effective-dated rules, 03 the month grid — the balances, SKAT
-and vacation screens come in later tickets.
+catalogues and effective-dated rules, 03 the month grid, 04 the balance
+arithmetic and the home, year, vacation and flex screens — SKAT and the Danish
+dictionary come later.
+
+## Balances, vacation and corrections
+
+Every number is derived on read from `src/lib/calc.ts` (pure: no Vue, no fetch,
+no clock — "today" is an argument), so the same month can be recomputed for any
+date:
+
+- `/` — the current vacation year as the hero (worked, norm, flex in `h:mm` and
+  days, vacation left, sick days, head-office trips), previous years, and a
+  "needs attention" strip (unlogged weekdays, lots expiring within 90 days,
+  statutory leftovers above the carry cap).
+- `/year/:year` — one row per month (worked, norm, balance, vacation
+  earned/used/left, sick, km), year totals, and the running lot table with
+  expiry bars.
+- `/vacation` — lots with granted/used/scheduled/remaining and expiry, the
+  at-risk list, and the full spend history.
+- `/flex` — dated corrections; each row shows the running balance as of its own
+  date, so a correction moves this month and leaves last month alone.
+- Close a vacation year from Home or Vacation: the dialog previews
+  `min(statutory leftover, carryOverMaxDays)`, records what was forfeited, adds
+  a `carried` lot to the next window and writes the flex balance down.
+
+The vacation ledger is materialised from the settings on boot and after a
+settings write (`server/vacation.ts`): one lot per accrual month plus the
+special grant, for the current window and the next. A lot that already has days
+spent against it is never rewritten — the settings write is refused with the
+conflict instead. Saving a vacation or special day resolves its lot (special
+first, then statutory by nearest expiry) and stores `lotId` + `costMinutes` on
+the entry.
+
+## Hand-checking the numbers
+
+```sh
+pnpm --filter @monoprojects/tid sanity                  # current window, real data
+TID_MODE=mock TID_DATA_DIR=./data-mock \
+  pnpm --filter @monoprojects/tid sanity 2026-27 --as-of 2026-12-04
+```
+
+It prints every lot (granted/used/remaining/expiry) and each month's
+worked/norm/balance for one vacation year. It is a hand-check tool, not a test:
+recompute the same rows a second way and compare them digit for digit.
 
 ## The month grid
 
@@ -69,13 +111,16 @@ pnpm --filter @monoprojects/tid start   # node server/index.ts
 | `src/`                  | Vue app: router, views, Pinia store for `/api/db`             |
 | `src/components/month/` | `MonthGrid`, `DayRow`, `DayHistory` — the grid compositions   |
 | `src/lib/grid.ts`       | the cell model: blank/split days, cell read/write, break rule |
+| `src/lib/calc.ts`       | every balance figure: day/month/year/window, flex, lots       |
 | `src/composables/`      | settings form status, the grid's edit session and undo stack  |
 | `server/store.ts`       | Path guard, validated read, atomic write, backup rotation     |
-| `server/app.ts`         | Hono app: `GET /api/db`, settings and catalogue routes        |
+| `server/app.ts`         | Hono app: `GET /api/db`, settings, catalogues, close, flex    |
 | `server/entries.ts`     | Entry writes: create, replace, soft delete, restore           |
+| `server/vacation.ts`    | Ledger materialisation, lot resolution, the year close        |
 | `server/dev-plugin.ts`  | Mounts the API as Vite middleware so dev is one process       |
 | `server/index.ts`       | Production entry: `/api` + static `dist/` with SPA fallback   |
 | `scripts/mock-db.ts`    | Deterministic fixture generator                               |
+| `scripts/sanity.ts`     | Hand-check: one window's lots and months from the JSON file   |
 
 Schemas and types come from `@monoprojects/tid-schema`; interface primitives come
 from `@monoprojects/ui`.

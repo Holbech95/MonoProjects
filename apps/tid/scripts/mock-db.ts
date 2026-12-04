@@ -277,8 +277,12 @@ function buildVacationLedger(currentStartYear: number): {
 
     for (let month = 0; month < 12; month += 1) {
       const at = new Date(Date.UTC(startYear, 8 + month, 1));
+      const key = iso(at).slice(0, 7);
+
+      // The id, label and amount follow the ledger materialiser's own shape, so
+      // booting the server over these fixtures changes nothing (spec §8.5).
       lots.push({
-        id: `lot-${id}-statutory-${iso(at)}`,
+        id: `lot-${id}-stat-${key}`,
         yearId: id,
         kind: "statutory",
         label: `${MONTH_NAMES[at.getUTCMonth()]} ${at.getUTCFullYear()}`,
@@ -381,6 +385,14 @@ function build(): Database {
     lotsByYear.set(lot.yearId, [...(lotsByYear.get(lot.yearId) ?? []), lot]);
   }
 
+  // The fixture spends lots the way a person would: never below zero. Without
+  // this a busy month could book three days out of a 2.08-day lot.
+  const remainingDays = new Map(ledger.lots.map((lot) => [lot.id, lot.grantedDays]));
+
+  const spend = (lot: VacationLot) => {
+    remainingDays.set(lot.id, (remainingDays.get(lot.id) ?? 0) - 1);
+  };
+
   /** The year window a date falls in, preferring the newest one that contains it. */
   const yearFor = (date: string): VacationYear | undefined =>
     [...ledger.years].reverse().find((year) => date >= year.startsOn && date <= year.expiresOn);
@@ -411,18 +423,35 @@ function build(): Database {
     const yearLots = vacationYear ? (lotsByYear.get(vacationYear.id) ?? []) : [];
     const statutoryLots = yearLots.filter((lot) => lot.kind === "statutory");
     const specialLot = yearLots.find((lot) => lot.kind === "special") ?? null;
-    const vacationLot = statutoryLots.length
-      ? statutoryLots[date.getUTCDate() % statutoryLots.length]
-      : null;
 
-    if (roll < 0.055 && vacationLot) {
-      entries.push(absenceEntry(day, "vacation", normMinutes, vacationLot.id));
+    // Spend the lot accrued for that month, not an arbitrary one: a February
+    // booking cannot consume the August lot before it has accrued.
+    const monthIndex = vacationYear
+      ? date.getUTCFullYear() * 12 +
+        date.getUTCMonth() -
+        (Number(vacationYear.startsOn.slice(0, 4)) * 12 +
+          Number(vacationYear.startsOn.slice(5, 7)) -
+          1)
+      : 0;
+    const vacationLot =
+      statutoryLots[Math.min(Math.max(monthIndex, 0), statutoryLots.length - 1)] ?? null;
+    const usableVacation =
+      vacationLot !== null && (remainingDays.get(vacationLot.id) ?? 0) >= 1
+        ? vacationLot
+        : (statutoryLots.find((lot) => (remainingDays.get(lot.id) ?? 0) >= 1) ?? null);
+    const usableSpecial =
+      specialLot !== null && (remainingDays.get(specialLot.id) ?? 0) >= 1 ? specialLot : null;
+
+    if (roll < 0.055 && usableVacation) {
+      spend(usableVacation);
+      entries.push(absenceEntry(day, "vacation", normMinutes, usableVacation.id));
       continue;
     }
 
-    if (roll < 0.085 && specialLot) {
+    if (roll < 0.085 && usableSpecial) {
+      spend(usableSpecial);
       entries.push(
-        absenceEntry(day, "special_leave", normMinutes, specialLot.id, {
+        absenceEntry(day, "special_leave", normMinutes, usableSpecial.id, {
           reason: "Child's first day at school",
         }),
       );

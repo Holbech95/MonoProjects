@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 
+import FlexView from "../views/FlexView.vue";
 import HomeView from "../views/HomeView.vue";
 import MonthView from "../views/MonthView.vue";
 import SettingsView from "../views/SettingsView.vue";
@@ -16,6 +17,7 @@ export const router = createRouter({
     { path: "/week/:year/:week", name: "week", component: WeekView, meta: { wide: true } },
     { path: "/year/:year", name: "year", component: YearView },
     { path: "/vacation", name: "vacation", component: VacationView },
+    { path: "/flex", name: "flex", component: FlexView },
     { path: "/skat", name: "skat", component: SkatView },
     { path: "/settings", name: "settings", component: SettingsView },
   ],

@@ -1,19 +1,21 @@
 import { randomUUID } from "node:crypto";
 
-import type {
-  AbsenceEntry,
-  Database,
-  Entry,
-  EntryInput,
-  ISODate,
-  WorkEntry,
-  WorkSegment,
+import {
+  type AbsenceEntry,
+  type Database,
+  dayNormMinutes,
+  type Entry,
+  type EntryInput,
+  type ISODate,
+  type WorkEntry,
+  type WorkSegment,
 } from "@monoprojects/tid-schema";
 import type { Hono } from "hono";
 
 import { ApiError } from "./errors.ts";
 import { entryInputSchema } from "./inputs.ts";
 import { readPayload } from "./request.ts";
+import { resolveLotId } from "./vacation.ts";
 import { appendChange, mutate, type DataContext } from "./write.ts";
 
 /**
@@ -21,6 +23,26 @@ import { appendChange, mutate, type DataContext } from "./write.ts";
  * soft-deleted, restorable. Every branch reads fresh inside `mutate` and logs a
  * change record, so the per-day history drawer can replay any of them.
  */
+
+/**
+ * A vacation or special booking spends a lot at save time (rule 7), and every
+ * absence records what it cost at the norm in force that day — so a day logged
+ * under last year's schedule keeps its own number. The server owns both, which
+ * is why a lot override is the only part of this the client can send.
+ */
+function withAbsenceCost(db: Database, input: EntryInput): EntryInput {
+  if (input.kind === "work") return input;
+
+  const costMinutes = Math.round(
+    dayNormMinutes(db.settings, input.date, db.holidays) * input.fraction,
+  );
+
+  if (input.kind === "sick" || input.kind === "flex_off") {
+    return { ...input, costMinutes, lotId: null };
+  }
+
+  return { ...input, costMinutes, lotId: resolveLotId(db, input.date, input.lotId) };
+}
 
 /** Store order as 0..n-1 whatever order the client sent them in. */
 function normaliseSegments(segments: WorkSegment[]): WorkSegment[] {
@@ -100,17 +122,18 @@ export function registerEntries(app: Hono, context: DataContext): void {
     const input = await readPayload(request, entryInputSchema);
 
     const entry = mutate(context, (db) => {
-      assertReferences(db, input);
+      const prepared = withAbsenceCost(db, input);
+      assertReferences(db, prepared);
 
-      const occupant = liveEntry(db, input.date);
+      const occupant = liveEntry(db, prepared.date);
       if (occupant) {
-        throw new ApiError(409, `${input.date} already has an entry. Edit it instead.`, {
+        throw new ApiError(409, `${prepared.date} already has an entry. Edit it instead.`, {
           entryId: occupant.id,
         });
       }
 
       const now = new Date().toISOString();
-      const created = withMetadata(input, {
+      const created = withMetadata(prepared, {
         id: `entry-${randomUUID()}`,
         createdAt: now,
         updatedAt: now,
@@ -141,7 +164,8 @@ export function registerEntries(app: Hono, context: DataContext): void {
     }
 
     const entry = mutate(context, (db) => {
-      assertReferences(db, input);
+      const prepared = withAbsenceCost(db, input);
+      assertReferences(db, prepared);
 
       const occupant = liveEntry(db, date);
       if (!occupant) {
@@ -150,7 +174,7 @@ export function registerEntries(app: Hono, context: DataContext): void {
 
       const index = db.entries.findIndex((row) => row.id === occupant.id);
       const before = db.entries[index]!;
-      const after = withMetadata(input, {
+      const after = withMetadata(prepared, {
         id: before.id,
         createdAt: before.createdAt,
         updatedAt: new Date().toISOString(),

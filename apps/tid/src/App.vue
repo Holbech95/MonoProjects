@@ -26,6 +26,7 @@ const links = [
   { to: monthLink, label: "Month" },
   { to: yearLink, label: "Year" },
   { to: "/vacation", label: "Vacation" },
+  { to: "/flex", label: "Flex" },
   { to: "/skat", label: "SKAT" },
   { to: "/settings", label: "Settings" },
 ];

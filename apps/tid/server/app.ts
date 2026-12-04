@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   type ChangeRecord,
   type Database,
+  type FlexAdjustment,
   type Holiday,
   type Office,
   type Project,
@@ -17,6 +18,8 @@ import { ApiError, describeZodError } from "./errors.ts";
 import { registerEntries } from "./entries.ts";
 import { readPayload } from "./request.ts";
 import {
+  closeRequestSchema,
+  flexAdjustmentCreateSchema,
   holidayCreateSchema,
   holidayPatchSchema,
   officeCreateSchema,
@@ -28,7 +31,14 @@ import {
   taskTypePatchSchema,
 } from "./inputs.ts";
 import { mergeSettings, validateSettings } from "./settings.ts";
-import { currentMode, readDatabase, resolveDataDir, type TidMode } from "./store.ts";
+import { currentMode, readDatabase, resolveDataDir, writeDatabase, type TidMode } from "./store.ts";
+import {
+  closePreview,
+  closeVacationYear,
+  currentWindow,
+  materializeLedger,
+  serverToday,
+} from "./vacation.ts";
 import { appendChange, mutate, type DataContext } from "./write.ts";
 
 export interface TidApi {
@@ -235,6 +245,25 @@ function refuseDeleteWhenReferenced(what: string, count: ReferenceCount): void {
 }
 
 /**
+ * Materialise the vacation ledger at boot. It is derived data, so it does not
+ * go through the change log; a conflict here means a config edit rewrote rows
+ * that already carry spend, which is a warning rather than a refusal to start.
+ */
+function syncLedger(dataDir: string, mode: TidMode): void {
+  const db = readDatabase(dataDir, mode);
+  const result = materializeLedger(db, serverToday());
+  const changed =
+    result.createdYears.length > 0 ||
+    result.createdLots > 0 ||
+    result.updatedLots > 0 ||
+    result.removedLots > 0;
+
+  if (changed) writeDatabase(dataDir, db, mode);
+
+  for (const conflict of result.conflicts) console.warn(`tid: ${conflict}`);
+}
+
+/**
  * Resolving the directory (and reading the file once) happens at module load so
  * a bad path or corrupt JSON fails at boot rather than on the first request.
  */
@@ -243,6 +272,7 @@ export function createApi(): TidApi {
   const dataDir = resolveDataDir(mode);
 
   readDatabase(dataDir, mode); // fail loudly at boot
+  syncLedger(dataDir, mode);
 
   const context: DataContext = { dataDir, mode };
   const app = new Hono();
@@ -278,6 +308,15 @@ export function createApi(): TidApi {
       const after = validateSettings(db, mergeSettings(before, patch));
 
       db.settings = after;
+
+      // The ledger is derived from these settings: rebuild it in the same write,
+      // and refuse the change when it would rewrite lots that already carry spend.
+      const ledger = materializeLedger(db, serverToday());
+
+      if (ledger.conflicts.length > 0) {
+        throw new ApiError(409, ledger.conflicts.join(" "));
+      }
+
       appendChange(db, {
         entity: "settings",
         entityId: "settings",
@@ -290,6 +329,44 @@ export function createApi(): TidApi {
     });
 
     return request.json({ settings });
+  });
+
+  // ── vacation close ───────────────────────────────────────
+  app.get("/api/vacation/close-preview", (request) => {
+    const db = readDatabase(dataDir, mode);
+    const today = serverToday();
+    const yearId = request.req.query("year") ?? currentWindow(db, today).id;
+
+    return request.json({ preview: closePreview(db, yearId, today) });
+  });
+
+  app.post("/api/vacation/close-year", async (request) => {
+    const input = await readPayload(request, closeRequestSchema);
+    const today = serverToday();
+
+    const result = mutate(context, (db) =>
+      closeVacationYear(db, input.vacationYearId, today, input.note),
+    );
+
+    return request.json(result, 201);
+  });
+
+  // ── flex corrections ─────────────────────────────────────
+  app.post("/api/flex/adjustments", async (request) => {
+    const input = await readPayload(request, flexAdjustmentCreateSchema);
+
+    const adjustment = mutate(context, (db) => {
+      const created: FlexAdjustment = {
+        id: `flex-${randomUUID()}`,
+        ...input,
+        createdAt: new Date().toISOString(),
+      };
+
+      db.flexAdjustments.push(created);
+      return created;
+    });
+
+    return request.json({ adjustment }, 201);
   });
 
   // ── catalogues ───────────────────────────────────────────
