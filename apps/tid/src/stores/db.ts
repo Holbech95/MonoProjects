@@ -31,11 +31,13 @@ export type DataMode = "real" | "mock";
 /** A failed request, with the status the server answered so callers can branch. */
 export class ApiFailure extends Error {
   readonly status: number;
+  readonly details: Record<string, unknown>;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, details: Record<string, unknown> = {}) {
     super(message);
     this.name = "ApiFailure";
     this.status = status;
+    this.details = details;
   }
 }
 

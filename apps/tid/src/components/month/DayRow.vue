@@ -177,29 +177,45 @@ function setBreakTaken(taken: boolean): void {
   emit("edit", { ...work.value, breakTaken: taken });
 }
 
-/** Typing the computed total back in clears the override instead of pinning it. */
+/**
+ * Typing the computed total back in clears the override instead of pinning it.
+ * A row with no times keeps a number (0 at worst): `{ start: null, end: null,
+ * minutes: null }` is the one shape the server refuses.
+ */
 function setMainHours(minutes: number | null): void {
-  if (!work.value) return;
+  const current = work.value;
+  if (!current) return;
 
-  const override = minutes === null || minutes === dayWorked(work.value) ? null : minutes;
+  const segment = current.segments[0]!;
+  const timed = segment.start !== null && segment.end !== null;
+
+  const override =
+    minutes === null || minutes === dayWorked(current) ? (timed ? null : 0) : minutes;
+
+  const entry = current;
 
   emit("edit", {
-    ...work.value,
-    segments: work.value.segments.map((row, index) =>
+    ...entry,
+    segments: entry.segments.map((row, index) =>
       index === 0 ? { ...row, minutes: override } : row,
     ),
   });
 }
 
 function setSegmentHours(index: number, minutes: number | null): void {
-  if (!work.value) return;
+  const current = work.value;
+  if (!current) return;
+
+  const row = current.segments[index]!;
+  const timed = row.start !== null && row.end !== null;
+
+  const override =
+    minutes === null || minutes === segmentWorked(current, index) ? (timed ? null : 0) : minutes;
 
   emit("edit", {
-    ...work.value,
-    segments: work.value.segments.map((row, at) =>
-      at === index
-        ? { ...row, minutes: minutes === segmentWorked(work.value!, index) ? null : minutes }
-        : row,
+    ...current,
+    segments: current.segments.map((item, at) =>
+      at === index ? { ...item, minutes: override } : item,
     ),
   });
 }

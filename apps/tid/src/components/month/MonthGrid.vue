@@ -67,6 +67,10 @@ function toggleWeek(key: string): void {
   if (next.has(key)) next.delete(key);
   else next.add(key);
   collapsedWeeks.value = next;
+
+  // The selection is stored as row numbers, so hiding or showing rows makes it
+  // point at the wrong days.
+  selection.value = null;
 }
 
 function toggleDay(date: ISODate): void {
@@ -74,6 +78,7 @@ function toggleDay(date: ISODate): void {
   if (next.has(date)) next.delete(date);
   else next.add(date);
   expandedDays.value = next;
+  selection.value = null;
 }
 
 function openDay(date: ISODate): void {
@@ -82,6 +87,7 @@ function openDay(date: ISODate): void {
   const next = new Set(expandedDays.value);
   next.add(date);
   expandedDays.value = next;
+  selection.value = null;
 }
 
 const weeks = computed(() => {

@@ -305,32 +305,18 @@ export function writeCell(
 
   switch (column) {
     case "start":
-      return retimed(
-        settleTimes(
-          withSegment(current, segment, { start: asTime(value), minutes: null }),
-          current,
-          segment,
-        ),
-        current,
-        segment,
-        context,
-      );
+      return retimed(withTime(current, segment, "start", asTime(value)), current, context);
     case "end":
-      return retimed(
-        settleTimes(
-          withSegment(current, segment, { end: asTime(value), minutes: null }),
-          current,
-          segment,
-        ),
-        current,
-        segment,
-        context,
-      );
-    case "hours":
+      return retimed(withTime(current, segment, "end", asTime(value)), current, context);
+    case "hours": {
+      const row = current.segments[Math.min(segment, current.segments.length - 1)]!;
+      const minutes = value === null && row.start === null ? 0 : (value as Minutes | null);
+
       return {
         ...current,
-        segments: withMinutes(current.segments, segment, value as Minutes | null),
+        segments: withMinutes(current.segments, segment, minutes),
       };
+    }
     case "break":
       return { ...current, breakMinutes: Number(value ?? 0) };
     case "project":
@@ -351,35 +337,65 @@ export function writeCell(
 }
 
 /**
- * The schema allows a segment with both times or only a duration, never one
- * time. Clearing a single field (to retype it, or as a clear) would otherwise
- * send `{ start: null, end: "16:00" }`, which the server refuses — so the pair
- * collapses into a duration-only segment holding the span it had.
+ * One side of a time pair changed. A pair is all-or-nothing to the server, so:
+ *
+ * - both sides present → the row is timed (a duration override is dropped,
+ *   because the times now carry it);
+ * - a side cleared → the row becomes duration-only holding what it had, gross
+ *   span or override, so the worked total does not move;
+ * - a side typed into an empty row → the other side is derived from the
+ *   duration, so the pair completes instead of overwriting itself.
  */
-function settleTimes(
-  next: WorkEntryInput,
-  previous: WorkEntryInput,
+function withTime(
+  entry: WorkEntryInput,
   index: number,
+  side: "start" | "end",
+  value: ClockTime | null,
 ): WorkEntryInput {
-  const at = Math.min(index, next.segments.length - 1);
-  const row = next.segments[at]!;
+  const at = Math.min(index, entry.segments.length - 1);
+  const duration = segmentMinutes(entry.segments[at]!);
 
-  if ((row.start === null) === (row.end === null)) return next;
+  const applied = entry.segments.map((item, position) =>
+    position === at ? { ...item, [side]: value, minutes: null } : item,
+  );
+  const row = applied[at]!;
 
-  // The duration is the gross span the pair had, so the day's break still
-  // applies once. A pair that was already duration-only keeps its number.
-  const before = previous.segments[at]!;
-  const duration =
-    before.start !== null && before.end !== null
-      ? spanMinutes(before.start, before.end)
-      : segmentMinutes(before);
+  if (row.start !== null && row.end !== null) return { ...entry, segments: applied };
+
+  if (value === null) {
+    return {
+      ...entry,
+      segments: applied.map((item, position) =>
+        position === at ? { ...item, start: null, end: null, minutes: duration } : item,
+      ),
+    };
+  }
+
+  // Typing a bare time into a duration-only row rebuilds the other side.
+  const length = duration > 0 ? duration : 60;
 
   return {
-    ...next,
-    segments: next.segments.map((item, position) =>
-      position === at ? { ...item, start: null, end: null, minutes: duration } : item,
-    ),
+    ...entry,
+    segments: applied.map((item, position) => {
+      if (position !== at) return item;
+
+      return side === "start"
+        ? { ...item, end: minutesToClock((clockToMinutes(item.start ?? "08:00") ?? 0) + length) }
+        : { ...item, start: minutesToClock((clockToMinutes(item.end ?? "16:00") ?? 0) - length) };
+    }),
   };
+}
+
+function retimed(
+  next: WorkEntryInput,
+  previous: WorkEntryInput,
+  context: GridContext,
+): WorkEntryInput {
+  // Rule 3 keys the break on the day's span, so it is the day that decides
+  // whether there is a span to resolve against — not the row that changed.
+  if (daySpanMinutes(next.segments) === 0) return next;
+
+  return settled(next, previous, context);
 }
 
 function asTime(value: unknown): ClockTime | null {
@@ -393,24 +409,6 @@ function withMinutes(
 ): WorkSegment[] {
   const at = Math.min(index, segments.length - 1);
   return segments.map((segment, position) => (position === at ? { ...segment, minutes } : segment));
-}
-
-/**
- * A day that still has times re-resolves its break; one that just became
- * duration-only keeps the break it had, because rule 3 reads a span it no
- * longer has.
- */
-function retimed(
-  next: WorkEntryInput,
-  previous: WorkEntryInput,
-  index: number,
-  context: GridContext,
-): WorkEntryInput {
-  const row = next.segments[Math.min(index, next.segments.length - 1)]!;
-
-  if (row.start === null && row.end === null) return next;
-
-  return settled(next, previous, context);
 }
 
 /** Re-resolve the break after a time change, keeping a manual override. */
