@@ -52,6 +52,25 @@ but both are required by this ticket's own text; 12 × 2.0833 = 24.9996 is the
 `src/lib/calc.ts` is documented in the app README (pure, schema-only, loads
 under Node type stripping)._
 
+_Second review round, fixed in `7eb30d1` and `5c7cc0e`: the carry now lives in
+`windowFlexBalance` — a window's own part of the calendar (start to the day
+before the next window starts, so the 16-vs-12-month overlap counts once), its
+dated corrections, and the carry of every close whose target window is this one.
+A synthetic record holding 1:40 in A, 3:20 in B and 6:40 in C proves the chain:
+A closes 1:40, B reads 5:00, B closes 5:00 (not its 3:20 alone), C reads 11:40;
+closing the current window leaves its own balance unchanged. On the fixture the
+close records the window's own −22:30 while the page's continuous balance stays
+−52:45, a vacation booking into the closed 2026-27 window is refused 409, and
+the close's change record holds the `YearClose`. Also fixed: a record whose
+earliest row is in the future no longer skips today's norm. Half-day absences
+draw half a norm because one entry per date cannot also record the worked half —
+the ticket's "vacation/special/sick → `norm × fraction`" reads as the
+contribution, but rule 4's "balance-neutral" only holds at fraction 1; the
+credit is `norm × fraction` and the contribution is credit − norm. Remaining
+judgement calls, not defects: `Tabs` on `/vacation` still drives content outside
+its (empty) panels, and a second preview of a closed year shows zeros — the UI
+disables that button._
+
 ## Read first
 
 `.scratch/tid/spec.md` — §4 rules 4–9 (contribution, counted days, accrual, spend, close, corrections) and §5 (home, year, vacation, close screens).
