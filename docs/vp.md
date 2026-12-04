@@ -1,0 +1,237 @@
+# Using bare `vp` in MonoProjects
+
+`vite-plus` (`vp`) is the whole toolchain here: dev server, build, library pack,
+formatter, linter, type check, tests, task runner, and the package-manager shim.
+Bare `vp` covers everything that is workspace-wide; the commands that act on a
+single package want that package named, and this file is the map for both.
+
+Everything below was verified against the copy your shell actually runs
+(`mise`-installed `vite-plus@1.8.0`), not against a one-off in a different
+environment.
+
+---
+
+## 1. Which `vp` you are running
+
+There are two copies on this machine:
+
+| Copy        | Where                                                       | Used when                                  |
+| ----------- | ----------------------------------------------------------- | ------------------------------------------ |
+| Global      | `~/.local/share/mise/shims/vp` (mise `npm:vite-plus@1.8.0`) | you type `vp`                              |
+| Repo-pinned | `node_modules/.bin/vp` (`vite-plus` devDependency)          | a npm script calls `vp`, or `vp exec vp …` |
+
+The global CLI finds the repo's `vite.config.ts` and reads it (statically — it does
+not execute it), so `defaultPackage` and every lint/fmt/pack default below apply to
+bare commands too. To see what is actually wired up:
+
+```sh
+vp toolchain     # the version tree in use, and whether it is local or global
+vp --help        # every built-in command
+```
+
+---
+
+## 2. Five ways to invoke it
+
+| Form                             | What it does                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| `vp <builtin>`                   | Vite+ built-in (`dev`, `build`, `check`, `lint`, `fmt`, `test`, `pack`, `preview`, …) |
+| `vpr <script>`                   | runs the **npm script** of that name instead of the built-in                          |
+| `vp run <task>`                  | task runner: `-r` all packages, `-F <filter>`, `-t` transitive deps, `-w` root        |
+| `vp exec <cmd>`                  | runs a binary from the local `node_modules/.bin`                                      |
+| `vp -C <dir> …` / `vp dev <dir>` | acts in another package without changing directory                                    |
+
+The first two are easy to confuse, and the CLI tells you when you have crossed them:
+
+```
+note: You are running `vp check` as a Vite+ built-in command.
+      If you meant to run the check npm script, use `vpr check` instead.
+```
+
+Built-in = the tool's own implementation. Script = whatever `package.json` says,
+which here is often a chain (the full gate, for example).
+
+---
+
+## 3. What bare `vp` targets
+
+There is deliberately **no `defaultPackage`** in the root `vite.config.ts`: the app you
+want is not always the same one, so `vp` asks rather than guessing. Name the target
+yourself.
+
+| Command                              | Acts on                         | Notes                                                                   |
+| ------------------------------------ | ------------------------------- | ----------------------------------------------------------------------- |
+| `vp dev` / `build` / `preview`       | the package you name            | with no target: picker (TTY), or an error listing the packages (no TTY) |
+| `vp dev apps/tid`                    | that app                        | positional root argument                                                |
+| `vp -C apps/tid dev`                 | same, positional-free form      | what the npm scripts use                                                |
+| `vp check` / `lint` / `fmt` / `test` | whole workspace                 | no target needed                                                        |
+| `vp run -r build`                    | every package, dependency order |                                                                         |
+| `vp pack`                            | root `pack` config              | library builds — see §7, prefer pnpm                                    |
+| `vp install`                         | whole workspace                 | package-manager commands live here too                                  |
+
+Without a target, and without a terminal to pick from, `vp dev` fails with something you
+can act on rather than hanging:
+
+```
+error: `vp dev` at the workspace root needs a target package.
+
+  Packages in this workspace:
+    @monoprojects/example-app  apps/example-app
+    @monoprojects/tid          apps/tid
+    @monoprojects/ui           packages/ui
+    @monoprojects/example-lib  packages/example-lib
+    @monoprojects/tid-schema   packages/tid-schema
+    monoprojects               .
+
+  Pass a directory:  vp -C apps/example-app dev
+  Or run every package's dev script:  vp run -r dev
+```
+
+---
+
+## 4. Everyday recipes
+
+```sh
+# the app under development
+vp dev apps/tid                     # → http://127.0.0.1:4317
+
+# any other app, without changing directory
+vp dev apps/example-app             # the Vue starter → http://localhost:5173
+vp dev apps/example-app --port 5199 # explicit port wins over the app's own config
+vp -C apps/example-app dev          # same thing via the positional-free form
+
+# mock data (same app, different data directory)
+pnpm tid:mock                       # TID_MODE=mock, data-mock/, MOCK DATA badge
+
+# component package: vp dev launches Storybook for you
+vp dev packages/ui                  # starts Storybook on :6006 (+ a note on :5173)
+pnpm --filter @monoprojects/ui dev  # the same, via the npm script
+
+# workspace-wide
+vp run -r build                     # every package, dependency order (what `pnpm build` runs)
+pnpm check                          # the full gate (see §5)
+```
+
+`apps/tid` pins its port with `strictPort`, so a taken port fails loudly instead of
+silently moving. Every other app lets Vite bump the port — if you see
+`Port 5173 is in use, trying another one…`, something older is still running.
+
+---
+
+## 5. Two gates, and when to use which
+
+|                                            | `vp check` | `pnpm check`    |
+| ------------------------------------------ | ---------- | --------------- |
+| oxfmt formatting                           | ✅         | ✅ (`vp check`) |
+| oxlint + type-aware `tsc`                  | ✅         | ✅              |
+| `vue-tsc` per app (`.vue` typing)          | ❌         | ✅              |
+| `check:stories` (every export has a story) | ❌         | ✅              |
+
+`vp check` is the fast loop: it cannot read SFCs, so it will not catch a Vue typing
+error. `pnpm check` is the gate that has to pass before you call work done — it runs
+`vp check` first, then each package's own `typecheck`, then the story gate.
+
+Same pattern elsewhere: `vp fmt` / `vp lint` / `vp test` are the built-ins;
+`vpr fmt`, `vpr lint`, `vpr test` run the repo's scripts.
+
+---
+
+## 6. Ports in this repo
+
+| Port | What                      | Started by                            |
+| ---- | ------------------------- | ------------------------------------- |
+| 4317 | `apps/tid` dev            | `vp dev apps/tid`, `pnpm tid`         |
+| 5173 | `apps/example-app` dev    | `vp dev apps/example-app`, `pnpm dev` |
+| 6006 | Storybook (`packages/ui`) | `pnpm --filter @monoprojects/ui dev`  |
+
+Find who is holding a port before blaming the config:
+
+```sh
+ss -ltnp | grep -E ':(4317|5173|6006)\b'
+fuser -k 4317/tcp        # stop it by port
+```
+
+Kill by port, not by pid: `vp dev` runs the server in a child process, so killing the
+`vp` wrapper alone can leave the port held. And never `pkill -f <path>` — the pattern
+matches the shell's own command line.
+
+---
+
+## 7. The one thing bare `vp` cannot do: `pack` with type declarations
+
+```
+$ vp pack                       # inside packages/tid-schema
+error: TypeScript is not installed. Please install the `typescript` package
+       (v7.0 is not yet supported), or enable `isolatedDeclarations` …
+```
+
+The globally installed `vite-plus` resolves `typescript` from its own install tree,
+not from the workspace, so it cannot emit `.d.ts` even though the repo has
+TypeScript. Installing a global `typescript` does not help either.
+
+Use the repo-pinned copy — either through the global CLI:
+
+```sh
+vp exec vp pack                 # from inside a package — runs node_modules/.bin/vp
+```
+
+or through pnpm, which is what the scripts already do:
+
+```sh
+pnpm --filter @monoprojects/tid-schema build
+pnpm build                      # every package, in dependency order
+```
+
+---
+
+## 8. Troubleshooting
+
+| Symptom                                                      | Cause / fix                                                                                                                                                                                               |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interactive package list instead of a dev server             | Expected: there is no `defaultPackage`, so `vp` asks. Pick one, or pass a path (`vp dev apps/tid`)                                                                                                        |
+| `vp dev packages/ui` serves a page instead of Storybook      | It does not: the dev server launches Storybook on :6006 and serves a note pointing there. If Storybook is missing, check that port 6006 is free and `pnpm install` has run                                |
+| `Port 5173 is in use, trying another one…`                   | An older dev server is alive — `fuser -k 5173/tcp`                                                                                                                                                        |
+| `Error: Port 4317 is already in use` (hard failure)          | `apps/tid` sets `strictPort`, so a leftover server stops the start instead of silently moving. Free it: `fuser -k 4317/tcp` — killing the `vp` wrapper pid alone leaves the child server holding the port |
+| `Can't resolve 'tailwindcss' in apps/<app>/src`              | The app imports Tailwind in CSS but does not declare `tailwindcss`; it is not the plugin's job to expose its own copy                                                                                     |
+| `vp: command not found` / `pnpm: command not found`          | Your shell finds tools through mise: `mise use -g npm:vite-plus@1.8.0`, `mise use -g npm:pnpm@12.15.0`                                                                                                    |
+| `Re-optimizing dependencies because vite config has changed` | Harmless, one-time after a config or dependency change; `vp dev --force` to force it                                                                                                                      |
+| `pnpm` complains about the version on every script           | `packageManager` in the root `package.json` is `pnpm@<version>`; the shimmed pnpm must match it                                                                                                           |
+
+---
+
+## 9. If you ever want a default package
+
+The repo leaves `defaultPackage` out on purpose. If one app becomes the thing you start
+every day, it is a one-key change — values must be plain string literals relative to the
+config file, because `vp` reads the file without executing it (a variable or computed
+path silently does nothing):
+
+```ts
+defaultPackage: {
+  dev: "apps/tid",     // vp dev now starts tid, no picker
+  build: "apps/tid",
+  preview: "apps/tid",
+},
+```
+
+Unset keys keep falling through to the picker, and commands run _inside_ a package with
+its own `vite.config.ts` are unaffected — which is why `vp build` in `apps/example-app`
+always builds that app.
+
+---
+
+## 10. Quick reference
+
+```sh
+vp dev apps/tid               # tid               :4317
+vp dev apps/example-app       # starter           :5173
+vp build apps/tid             # that app → dist/
+vp run -r build               # every package
+vp check                      # fast gate
+pnpm check                    # full gate (adds vue-tsc + check:stories)
+vp fmt --check                # formatting only, no writes
+vp test                       # vitest, workspace-wide
+vp exec vp pack               # library build with .d.ts, repo-pinned vp
+vp toolchain                  # what is actually installed
+vp --help                     # the full command list
+```
