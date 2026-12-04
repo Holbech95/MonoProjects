@@ -176,10 +176,31 @@ function clearDefault(db: Database, field: DefaultField, id: string): void {
   });
 }
 
-function countLiveEntries(db: Database, matches: (entry: WorkEntry) => boolean): number {
-  return db.entries.filter(
-    (entry) => entry.kind === "work" && entry.deletedAt === null && matches(entry),
-  ).length;
+interface ReferenceCount {
+  total: number;
+  deleted: number;
+}
+
+/**
+ * Every entry that points at a catalogue row, live or soft-deleted. Deleted
+ * entries are restorable (spec §4.12), so a catalogue delete that ignores
+ * them would leave a restore pointing at nothing.
+ */
+function countReferencingEntries(
+  db: Database,
+  matches: (entry: WorkEntry) => boolean,
+): ReferenceCount {
+  let total = 0;
+  let deleted = 0;
+
+  for (const entry of db.entries) {
+    if (entry.kind !== "work" || !matches(entry)) continue;
+
+    total += 1;
+    if (entry.deletedAt !== null) deleted += 1;
+  }
+
+  return { total, deleted };
 }
 
 function duplicateProjectNumber(db: Database, project: Project): void {
@@ -215,16 +236,18 @@ function assertHasFields(input: object): void {
   }
 }
 
-/** One 409 shape for every catalogue that a live entry still points at. */
-function refuseDeleteWhenUsed(what: string, count: number): void {
-  if (count === 0) return;
+/** One 409 shape for every catalogue that an entry still points at. */
+function refuseDeleteWhenReferenced(what: string, count: ReferenceCount): void {
+  if (count.total === 0) return;
+
+  const restorable = count.deleted > 0 ? ` (${count.deleted} of them deleted but restorable)` : "";
 
   throw new ApiError(
     409,
-    `Cannot delete ${what}: ${count} live ${
-      count === 1 ? "entry uses" : "entries use"
-    } it. Deactivate it instead.`,
-    { count },
+    `Cannot delete ${what}: ${count.total} ${
+      count.total === 1 ? "entry uses" : "entries use"
+    } it${restorable}. Deactivate it instead.`,
+    { count: count.total, deleted: count.deleted },
   );
 }
 
@@ -301,9 +324,9 @@ export function createApi(): TidApi {
     make: (input, id) => ({ id, ...input }),
     apply: (current, input) => ({ ...current, ...input }),
     checkDelete: (db, office) =>
-      refuseDeleteWhenUsed(
+      refuseDeleteWhenReferenced(
         `"${office.name}"`,
-        countLiveEntries(db, (entry) =>
+        countReferencingEntries(db, (entry) =>
           entry.segments.some((segment) => segment.officeId === office.id),
         ),
       ),
@@ -325,9 +348,9 @@ export function createApi(): TidApi {
     apply: (current, input) => ({ ...current, ...input }),
     checkWrite: duplicateProjectNumber,
     checkDelete: (db, project) =>
-      refuseDeleteWhenUsed(
+      refuseDeleteWhenReferenced(
         `project ${project.number}`,
-        countLiveEntries(db, (entry) =>
+        countReferencingEntries(db, (entry) =>
           entry.segments.some((segment) => segment.projectId === project.id),
         ),
       ),
@@ -348,9 +371,9 @@ export function createApi(): TidApi {
     make: (input, id) => ({ id, ...input }),
     apply: (current, input) => ({ ...current, ...input }),
     checkDelete: (db, taskType) =>
-      refuseDeleteWhenUsed(
+      refuseDeleteWhenReferenced(
         `"${taskType.name}"`,
-        countLiveEntries(db, (entry) =>
+        countReferencingEntries(db, (entry) =>
           entry.segments.some((segment) => segment.taskTypeId === taskType.id),
         ),
       ),
