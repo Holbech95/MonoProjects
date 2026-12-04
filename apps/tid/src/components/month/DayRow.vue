@@ -32,7 +32,7 @@ import {
   type GridColumn,
   type GridDefaults,
   removeSegment,
-  segmentsDiffer,
+  differingSegments,
   segmentWorked,
   withBreakResolved,
   writeCell,
@@ -218,6 +218,14 @@ function dropSegment(index: number): void {
   }
 
   emit("edit", next);
+}
+
+/** `+1`, `+2`… on a day whose other segments differ from the first on `key`. */
+function marker(key: "projectId" | "taskTypeId" | "officeId"): string {
+  if (!work.value) return "";
+
+  const differing = differingSegments(work.value, key);
+  return differing > 0 ? `+${differing}` : "";
 }
 
 function isSelected(row: number, column: number): boolean {
@@ -442,23 +450,31 @@ async function createProject(): Promise<void> {
             @create="openProjectDialog"
           />
           <span
-            v-if="work && segmentsDiffer(work, 'projectId')"
+            v-if="marker('projectId')"
             class="shrink-0 text-xs text-[var(--ui-muted)]"
-            :title="`${work.segments.length - 1} more segment project(s)`"
-            >+{{ work.segments.length - 1 }}</span
+            :title="`${marker('projectId')} other segment project(s)`"
+            >{{ marker("projectId") }}</span
           >
         </div>
       </TableCell>
 
       <TableCell :data-r="mainRow" :data-c="8" dense :class="cellClass(mainRow, 8)">
-        <Select
-          dense
-          :options="taskOptions"
-          :model-value="work?.segments[0]?.taskTypeId ?? TASK_NONE"
-          placeholder="Task"
-          :aria-label="`Task for ${date}`"
-          @update:model-value="setCell(0, 'task', $event === TASK_NONE ? null : $event)"
-        />
+        <div class="flex items-center gap-1">
+          <Select
+            dense
+            :options="taskOptions"
+            :model-value="work?.segments[0]?.taskTypeId ?? TASK_NONE"
+            placeholder="Task"
+            :aria-label="`Task for ${date}`"
+            @update:model-value="setCell(0, 'task', $event === TASK_NONE ? null : $event)"
+          />
+          <span
+            v-if="marker('taskTypeId')"
+            class="shrink-0 text-xs text-[var(--ui-muted)]"
+            :title="`${marker('taskTypeId')} other segment task(s)`"
+            >{{ marker("taskTypeId") }}</span
+          >
+        </div>
       </TableCell>
 
       <TableCell :data-r="mainRow" :data-c="9" dense :class="cellClass(mainRow, 9)">
@@ -472,9 +488,10 @@ async function createProject(): Promise<void> {
             @update:model-value="setCell(0, 'office', $event)"
           />
           <span
-            v-if="work && segmentsDiffer(work, 'officeId')"
+            v-if="marker('officeId')"
             class="shrink-0 text-xs text-[var(--ui-muted)]"
-            >+{{ work.segments.length - 1 }}</span
+            :title="`${marker('officeId')} other segment location(s)`"
+            >{{ marker("officeId") }}</span
           >
         </div>
       </TableCell>

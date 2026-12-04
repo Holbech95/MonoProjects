@@ -416,15 +416,19 @@ export function segmentWorked(entry: WorkEntryInput, index: number): Minutes {
   return segmentMinutes(segmentOf(entry, index));
 }
 
-/** `+1` marker: does a second segment carry a different project, task or office? */
-export function segmentsDiffer(
+/**
+ * How many of the *other* segments differ from the first on `key`. The day row
+ * shows this as `+N`: `+1` for the ordinary two-place day, and a truthful count
+ * when a day was split three ways.
+ */
+export function differingSegments(
   entry: WorkEntryInput,
   key: "projectId" | "taskTypeId" | "officeId",
-): boolean {
+): number {
   const [first, ...rest] = entry.segments;
-  if (!first) return false;
+  if (!first) return 0;
 
-  return rest.some((segment) => segment[key] !== first[key]);
+  return rest.filter((segment) => segment[key] !== first[key]).length;
 }
 
 // ── wire conversion ────────────────────────────────────────
