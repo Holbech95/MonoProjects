@@ -92,6 +92,22 @@ literally; the stat grids are markup rather than a props/emits component, so the
 package split test does not apply; the close dialog reads the store and is
 app-local, so it ships no story._
 
+_Fourth round, fixed in `32823e5` (auditing the fix itself): the guard admitted
+a frame whose undo it refused — a kind switch and a lotless restore replay both
+409'd, and DELETE/`restore` bypassed the guard, so a closed year could still gain
+spend while an undo step was silently popped. Spend is now compared whole
+(`sameSpend`: kind, lot, fraction) before and after every write: in a closed
+window a booking may edit its note or reason, keeping its stored `costMinutes`
+and lot so a moved norm cannot re-cost history, but it cannot be created,
+deleted, restored, or change lot, fraction or kind; a work day cannot become
+spend or the reverse. Probed after closing on the fixture — 409 for a new
+booking, restore, delete, lot change, fraction change, vacation→sick,
+sick→vacation, work→vacation, vacation→work; 200 for a same-lot note edit (cost
+450 and the lot unchanged), a sick note edit and deleting a sick day. The spend
+history's lot selector is disabled on closed rows, and the close record's date
+is the local day rather than the UTC slice. `spec.md` rule 8 now states the
+frozen-spend rule._
+
 ## Read first
 
 `.scratch/tid/spec.md` — §4 rules 4–9 (contribution, counted days, accrual, spend, close, corrections) and §5 (home, year, vacation, close screens).
