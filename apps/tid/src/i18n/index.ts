@@ -105,22 +105,28 @@ export function t(key: MessageKeyOrPlural, params?: Record<string, string | numb
   );
 }
 
-/** `t("type.work")` for a domain kind; an unknown value reads as itself. */
+/** The kinds a row can be, in the order the type picker offers them. */
+export const absenceKinds = Object.keys(TYPE_KEYS) as (AbsenceKind | "work")[];
+
+/** One lookup for every domain union: unknown values read as themselves. */
+function tLookup(map: Record<string, MessageKey>, value: string): string {
+  const key = (map as Record<string, MessageKey | undefined>)[value];
+  return key === undefined ? value : t(key);
+}
+
+/** `t("type.work")` for a row kind. */
 export function tKind(kind: string): string {
-  const key = (TYPE_KEYS as Record<string, MessageKey | undefined>)[kind];
-  return key === undefined ? kind : t(key);
+  return tLookup(TYPE_KEYS, kind);
 }
 
 /** `t("history.action.update")` for a change-log action. */
 export function tAction(action: string): string {
-  const key = (ACTION_KEYS as Record<string, MessageKey | undefined>)[action];
-  return key === undefined ? action : t(key);
+  return tLookup(ACTION_KEYS, action);
 }
 
 /** `t("lotKind.special")` for a vacation lot kind. */
 export function tLotKind(kind: string): string {
-  const key = (LOT_KEYS as Record<string, MessageKey | undefined>)[kind];
-  return key === undefined ? kind : t(key);
+  return tLookup(LOT_KEYS, kind);
 }
 
 // Set on load as well as on switch, so the document language matches the

@@ -143,7 +143,9 @@ curl -sI http://127.0.0.1:4317 | head -1
 ```
 
 The unit spells the checkout as `%h/Work/MonoProjects/...`; edit the two paths if
-it lives elsewhere. `WantedBy=default.target` starts it at login; for a start at
+it lives elsewhere. It runs `server/index.ts` directly, so it needs Node 22.18+
+(type stripping) — on an older node the process exits at once and `Restart=always`
+keeps retrying. `WantedBy=default.target` starts it at login; for a start at
 boot with no login, `loginctl enable-linger "$USER"`. Logs are in
 `journalctl --user -u tid`; after a rebuild run `systemctl --user restart tid`.
 

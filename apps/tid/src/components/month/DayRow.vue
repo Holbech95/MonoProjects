@@ -38,7 +38,7 @@ import {
   withKm,
   writeCell,
 } from "../../lib/grid";
-import { t, tKind } from "../../i18n";
+import { absenceKinds, t, tKind } from "../../i18n";
 import { formatDay } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 import TravelCell from "./TravelCell.vue";
@@ -96,10 +96,7 @@ const taskOptions = computed(() => [
 ]);
 
 const typeOptions = computed(() =>
-  ["work", "vacation", "special_leave", "sick", "flex_off"].map((kind) => ({
-    value: kind,
-    label: tKind(kind),
-  })),
+  absenceKinds.map((kind) => ({ value: kind, label: tKind(kind) })),
 );
 
 const FRACTION_OPTIONS = [

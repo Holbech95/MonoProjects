@@ -13,6 +13,15 @@
           var mode =
             stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
           document.documentElement.dataset.mode = mode;
+
+          // The language, for the same reason: a first paint in Danish should
+          // not carry lang="en" until /api/db answers. Keep the key in sync
+          // with src/i18n/index.ts; a browser with no override gets the
+          // stored setting once the app boots.
+          var language = localStorage.getItem("tid:locale");
+          if (language === "en" || language === "da") {
+            document.documentElement.lang = language;
+          }
         } catch (error) {
           /* private mode: fall through to the system default */
         }
