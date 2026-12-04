@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+
+const model = defineModel<number | null>({ default: null });
+
+const props = withDefaults(
+  defineProps<{
+    id?: string;
+    name?: string;
+    min?: number;
+    max?: number;
+    step?: number;
+    placeholder?: string;
+    disabled?: boolean;
+    invalid?: boolean;
+  }>(),
+  {
+    id: undefined,
+    name: undefined,
+    min: 0,
+    max: 24 * 60,
+    step: 15,
+    placeholder: "7:30",
+    disabled: false,
+    invalid: false,
+  },
+);
+
+const HOURS = /^(\d{1,2})$/;
+const CLOCK = /^(\d{1,2}):([0-5]\d)$/;
+const ERROR = "Use h:mm, e.g. 7:30";
+
+/** Minutes as `h:mm` — 450 → "7:30", 0 → "0:00". */
+function format(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return `${hours}:${String(rest).padStart(2, "0")}`;
+}
+
+/** Strictly `h:mm` (or bare hours). Returns null for "nothing typed". */
+function parse(text: string): number | null | undefined {
+  const value = text.trim();
+
+  if (value === "") return null;
+
+  const clock = CLOCK.exec(value);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+
+  const hours = HOURS.exec(value);
+  if (hours) return Number(hours[1]) * 60;
+
+  return undefined;
+}
+
+const text = ref(model.value === null ? "" : format(model.value));
+const problem = ref("");
+
+watch(model, (value) => {
+  const typed = parse(text.value);
+  if (typed === value) return;
+  text.value = value === null ? "" : format(value);
+  problem.value = "";
+});
+
+const showProblem = computed(() => problem.value || (props.invalid ? " " : ""));
+
+function onInput(event: Event) {
+  text.value = (event.target as HTMLInputElement).value;
+  const minutes = parse(text.value);
+
+  if (minutes === undefined) {
+    problem.value = ERROR;
+    return;
+  }
+
+  if (minutes !== null && (minutes < props.min || minutes > props.max)) {
+    problem.value = `Must be between ${format(props.min)} and ${format(props.max)}`;
+    return;
+  }
+
+  problem.value = "";
+  model.value = minutes;
+}
+
+function onBlur() {
+  if (parse(text.value) === undefined) {
+    // Leave the bad text visible with its error rather than silently reverting.
+    return;
+  }
+
+  text.value = model.value === null ? "" : format(model.value);
+  problem.value = "";
+}
+
+const classes = computed(() => [
+  "h-10 w-full rounded-[var(--ui-radius)] border bg-[var(--ui-surface)] px-3 text-sm text-[var(--ui-fg)] placeholder:text-[var(--ui-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-60",
+  showProblem.value ? "border-[var(--ui-danger)]" : "border-[var(--ui-border)]",
+]);
+</script>
+
+<template>
+  <div class="flex flex-col gap-1">
+    <input
+      :id="id"
+      :name="name"
+      type="text"
+      inputmode="numeric"
+      autocomplete="off"
+      :value="text"
+      :placeholder="placeholder"
+      :disabled="disabled"
+      :aria-invalid="showProblem ? true : undefined"
+      :class="classes"
+      @input="onInput"
+      @blur="onBlur"
+    />
+    <p v-if="problem" class="text-xs text-[var(--ui-danger)]" role="alert">{{ problem }}</p>
+  </div>
+</template>

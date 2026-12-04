@@ -27,3 +27,5 @@ export {
 } from "./schemas.ts";
 export type { DatabaseDriftCheck } from "./schemas.ts";
 export { createEmptyDatabase } from "./defaults.ts";
+export { ruleAt, sortByEffectiveFrom, upsertRule } from "./rules.ts";
+export type { EffectiveDated } from "./rules.ts";
