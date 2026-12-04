@@ -29,9 +29,28 @@ remaining/scheduled move by one day, while a future flex-off of the same shape
 moves today's total by −7:30. The fixture was also changed to spend lots by
 their accrual month and never below zero, and `calc.ts` starts a running
 balance at the first tracked day (a norm rule's start date is an expectation,
-not the beginning of the record). Ledger materialisation and the close are
-system history records (`VacationLot`/`YearClose`), so they do not append to
-the `ChangeRecord` union that has no vacation entity._
+not the beginning of the record). Ledger materialisation is derived data and
+does not append to the change log; the close does (see the review round below)._
+
+_Review round, fixed in `dcb85e6`: (1) rule 2 now reads the stored break, so a
+day whose break cell is 0 deducts 0 instead of the rule default; (2) rule 4
+lives only in `dayTotals`, where a half day of leave leaves half the norm on the
+balance and a full day stays neutral — the grid subtotal and the screens agree;
+(3) the close forfeits every day left on the window's lots that the carry does
+not rescue (special and carried included), a closed year reports 0 remaining,
+and a window that has not started cannot be closed; (4) flex carry adds only a
+close belonging to a window that has since been replaced, so closing the current
+one no longer doubles the balance; (5) flex and year-close writes append change
+records (`ChangeRecord.entity` gains `flex` and `vacation`). Re-measured on the
+fixture: close shows expiring 24 d, statutory 18 d, carried 5 d, forfeited 19 d;
+the stored close says 18.9996 and the flex delta is 0. The spend-history lot
+cell now edits the override: moving the 11 Feb 2027 booking to the Oct 2026 lot
+stored `lot-2026-27-stat-2026-10` with cost still 7:30 and moved one used day
+between the lots. Declined: the preview route and `/flex` are not in spec §5/§6
+but both are required by this ticket's own text; 12 × 2.0833 = 24.9996 is the
+4-dp grant convention, displayed at 2 dp; the server importing
+`src/lib/calc.ts` is documented in the app README (pure, schema-only, loads
+under Node type stripping)._
 
 ## Read first
 
