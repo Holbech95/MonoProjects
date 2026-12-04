@@ -320,7 +320,7 @@ Each milestone is a handoff-ready ticket under `.scratch/tid/issues/`. Build the
 | 3   | [`issues/done/03-month-grid.md`](issues/done/03-month-grid.md)                     | the month grid, segments, break resolution, fill aids, undo, change log                                                                       |
 | 4   | [`issues/done/04-arithmetic-and-views.md`](issues/done/04-arithmetic-and-views.md) | balance arithmetic, vacation ledger and year close, home, year, vacation screens                                                              |
 | 5   | [`issues/done/05-travel-and-skat.md`](issues/done/05-travel-and-skat.md)           | travel flags, km, the SKAT page                                                                                                               |
-| 6   | [`issues/06-danish-backup-boot.md`](issues/06-danish-backup-boot.md)               | Danish dictionary, holiday generator skill, Drive backup, systemd unit                                                                        |
+| 6   | [`issues/done/06-danish-backup-boot.md`](issues/done/06-danish-backup-boot.md)     | Danish dictionary, holiday generator skill, Drive backup, systemd unit                                                                        |
 
 Delivered tickets move to `issues/done/`, so what sits in `issues/` is the work still open; a ticket's delivery note and review rounds travel with it.
 
