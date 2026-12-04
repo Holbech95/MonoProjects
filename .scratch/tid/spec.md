@@ -204,7 +204,15 @@ export interface YearClose {
 export interface ChangeRecord {
   id: string;
   at: Instant;
-  entity: "entry" | "project" | "office" | "taskType" | "holiday" | "settings";
+  entity:
+    | "entry"
+    | "project"
+    | "office"
+    | "taskType"
+    | "holiday"
+    | "settings"
+    | "flex"
+    | "vacation";
   entityId: string;
   action: "create" | "update" | "delete";
   before: unknown | null;
@@ -258,6 +266,7 @@ Derived (computed, never stored): `DayRow`, `WeekSummary`, `MonthSummary`, `Year
 | `/week/:year/:week` Week view    | Same grid filtered to one ISO week, with its subtotal and the balance as of that week.                                                                                                                                                                                                                                                                        |
 | `/year/:year` Year view          | One row per month: worked, norm, balance, vacation earned/used/remaining, sick days, km. Year totals. Running vacation lots with expiry bars.                                                                                                                                                                                                                 |
 | `/vacation` Vacation             | Lots with expiry, earned/used/scheduled/remaining, at-risk list, year-close entry point, full history.                                                                                                                                                                                                                                                        |
+| `/flex` Flex corrections         | A dated correction (amount, reason) and the list, each row showing the running balance as of its own date.                                                                                                                                                                                                                                                    |
 | `/skat` SKAT                     | Months of a chosen year as rows; one column = days at the head office where you did **not** drive; year total. No colleague data, no money.                                                                                                                                                                                                                   |
 | `/settings` Settings             | Tabs: General & language · Offices · Projects · Task types · Norms & break · Flex · Vacation · Holidays · Data & backup.                                                                                                                                                                                                                                      |
 | Year close                       | A screen reached from Home/Vacation once per vacation year, with the preview and confirm step.                                                                                                                                                                                                                                                                |
@@ -274,7 +283,7 @@ Reusable UI lives in `packages/ui` (`@monoprojects/ui`); the app keeps only what
 - **Authored in the package from the start.** `MonthGrid` is app code, but the `Table`, `TimeInput`, `Select` and `Badge` it is built from are package code. A component that starts app-local and turns out to be generic moves into the package in the same ticket that revealed it, not a later cleanup.
 - **No copies.** The same button imported from two different places is the failure this exists to prevent. A domain-free component belongs in the package even when only one app uses it yet.
 - **Exports.** `@monoprojects/ui` points at `./src/index.ts`, like `tid-schema`, so Vite and `vue-tsc` read source. Tailwind only generates the classes it can see, so every consuming app adds `@source "../../../packages/ui/src";` to its `style.css` after `@import "tailwindcss";`.
-- **Naming.** Package components keep plain names (`Button`, `Select`, `Table`, `Field`); app compositions keep domain names (`MonthGrid`, `VacationLots`, `SkatMonthTable`).
+- **Naming.** Package components keep plain names (`Button`, `Select`, `Table`, `Field`); app compositions keep domain names (`MonthGrid`, `VacationYearPanel`, `SkatMonthTable`).
 - **Contract.** Props plus typed emits, slots only where layout genuinely varies. No global state, no side effects, no formatting of business rules inside a presentational component.
 - **Storybook is the package's front door.** `pnpm --filter @monoprojects/ui storybook` runs it, `build-storybook` must pass, and it compiles Tailwind itself through `viteFinal` — a component that looks right in the app but wrong in Storybook is a theming bug, not a Storybook bug.
 - **Every export has a story.** `Button.stories.ts` sits next to `Button.vue`: autodocs on, a `Usage` block saying when to reach for it and when not to, a control for every prop, and at least a default plus a variants story. `pnpm --filter @monoprojects/ui check:stories` fails the build when an export has no story file.
@@ -293,7 +302,7 @@ Reusable UI lives in `packages/ui` (`@monoprojects/ui`); the app keeps only what
 
 ## 6. API
 
-`GET /api/db` (whole file, the app is one user and a few MB), `PATCH /api/entries/:date`, `POST /api/entries`, `DELETE /api/entries/:id`, `POST /api/entries/:id/restore`, `GET/PUT /api/settings`, CRUD for offices / projects / task types / holidays, `POST /api/vacation/close-year`, `POST /api/flex/adjustments`, `GET /api/backup/export`.
+`GET /api/db` (whole file, the app is one user and a few MB), `PATCH /api/entries/:date`, `POST /api/entries`, `DELETE /api/entries/:id`, `POST /api/entries/:id/restore`, `GET/PUT /api/settings`, CRUD for offices / projects / task types / holidays, `GET /api/vacation/close-preview?year=:id`, `POST /api/vacation/close-year`, `POST /api/flex/adjustments`, `GET /api/backup/export`.
 
 All writes: validate with zod → apply → atomic write → append change record.
 

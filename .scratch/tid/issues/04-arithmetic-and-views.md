@@ -71,6 +71,27 @@ judgement calls, not defects: `Tabs` on `/vacation` still drives content outside
 its (empty) panels, and a second preview of a closed year shows zeros — the UI
 disables that button._
 
+_Third review round, fixed in `15ec748`: the closed-window guard sat after the
+requested-lot early return, so the spend-history lot selector (which always
+sends a `lotId`) could still create or move spend in a closed year. The guard now
+runs where the input is prepared — a new booking or a lot change is 409, while
+editing a note or reason that keeps the lot still works, because a full-replace
+PATCH of a historical day must not be blocked (probed: 409/409/200/409, and the
+page shows the server's message). `/vacation` renders each year inside its own
+`Tabs` panel, so `aria-controls` points at real content, and each panel shows the
+`YearClose` record (carried, forfeited, flex) so the lost days stay visible after
+the fact. `spec.md` now lists `/flex`, the close-preview endpoint, the
+`flex`/`vacation` change entities and the panel's name. Also collapsed: one
+`localToday`, one `liveEntry`, one `currentVacationYear`, no `breakRuleOn`
+re-export, no unused `closed` emit or `Context` import. Declined with reasons:
+corrections dropped at a monthly reset are correct (the reset zeroes the
+running balance at its boundary, so last month's correction belongs to last
+month's number); `costMinutes` is recomputed on save because the ticket says to
+store it then; up-front accrual is the spec's "one lot per accrual month" read
+literally; the stat grids are markup rather than a props/emits component, so the
+package split test does not apply; the close dialog reads the store and is
+app-local, so it ships no story._
+
 ## Read first
 
 `.scratch/tid/spec.md` — §4 rules 4–9 (contribution, counted days, accrual, spend, close, corrections) and §5 (home, year, vacation, close screens).
