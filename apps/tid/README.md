@@ -62,15 +62,15 @@ for digit.
 ## Travel and SKAT
 
 Rule 10 is a pure function in `@monoprojects/tid-schema` (`travel.ts`): a
-segment at a `travelRelevant` office is a trip, and a driven trip pays the
-segment's own `km` or, when it has none, the office's `distanceFromHomeKm`. The
-grid reveals the transport control only at a flagged office, fills km when you
-pick `drove`, and lets you edit it per segment; the server settles km through
-the same `drivenKm` rule on every save, so the record and the SKAT page cannot
-disagree. A date counts as a _non-driven head-office day_ — the SKAT column —
-when it has a travel-relevant segment and none of them was driven, so a day
-split between home and the head office counts once and a bike counts as not
-driven.
+segment at a `travelRelevant` office is a trip, and a driven trip costs the
+segment's own `km` when you typed one, else the office's `distanceFromHomeKm`.
+The grid reveals the transport control only at a flagged office, shows the
+office's distance beside `drove` and lets you override it per segment; only the
+typed override is stored (`storedKm`), so correcting an office's distance prices
+its recorded days again instead of being frozen into each row. A date counts as
+a _non-driven head-office day_ — the SKAT column — when it has a travel-relevant
+segment and none of them was driven, so a day split between home and the head
+office counts once and a bike counts as not driven.
 
 ## The month grid
 

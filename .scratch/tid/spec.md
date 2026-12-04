@@ -56,7 +56,7 @@ export interface Office {
   id: string;
   name: string;
   kind: OfficeKind;
-  distanceFromHomeKm: number | null; // used to fill km when transport === 'drove'
+  distanceFromHomeKm: number | null; // prices a driven trip to this office
   travelRelevant: boolean; // trips here appear on the SKAT page
   active: boolean;
 }
@@ -348,7 +348,7 @@ Rules:
    - weekdays 08:00–16:00 with the 30-minute break applied;
    - ~10% of days split into two segments at different offices and projects;
    - vacation and special days, sick days with a reason, a few flex-off days;
-   - one head-office trip per week, alternating `drove` (with km) and `colleague`;
+   - one head-office trip per week, alternating `drove` (priced from the office's distance) and `colleague`;
    - deliberate gaps in the last two weeks and one day with no break taken, so the "needs attention" strip and the break override have something to show;
    - a vacation year with earned, spent, expiring and a carried lot, plus one dated flex correction.
 5. **Identical behaviour.** Validation, change log, soft delete, undo — all of it runs in mock mode exactly as in real mode. The only difference is the path.

@@ -671,7 +671,7 @@ export function tripsForMonth(db: Database, year: number, month: number): TripDa
   return trips;
 }
 
-/** The twelve months of a year, scanned once for every figure that needs them. */
+/** The twelve months of a year — one place that knows how to walk it. */
 function tripsOfYear(db: Database, year: number): TripDay[][] {
   return Array.from({ length: 12 }, (_, index) => tripsForMonth(db, year, index + 1));
 }
@@ -730,14 +730,14 @@ export function kmTotals(db: Database, year: number): KmTotals {
 export interface SkatMonthRow {
   year: number;
   month: number;
-  /** Days at a travel-relevant office where nothing was driven — the SKAT day. */
-  notDriven: number;
+  /** The count of days at a travel-relevant office where nothing was driven. */
+  notDrivenDays: number;
 }
 
 export interface SkatYear {
   year: number;
   months: SkatMonthRow[];
-  notDriven: number;
+  notDrivenDays: number;
 }
 
 /**
@@ -748,13 +748,13 @@ export function skatYear(db: Database, year: number): SkatYear {
   const months = tripsOfYear(db, year).map<SkatMonthRow>((trips, index) => ({
     year,
     month: index + 1,
-    notDriven: trips.filter((trip) => trip.notDriven).length,
+    notDrivenDays: trips.filter((trip) => trip.notDriven).length,
   }));
 
   return {
     year,
     months,
-    notDriven: months.reduce((total, row) => total + row.notDriven, 0),
+    notDrivenDays: months.reduce((total, row) => total + row.notDrivenDays, 0),
   };
 }
 

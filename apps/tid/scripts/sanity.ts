@@ -144,7 +144,7 @@ for (const travelYear of new Set([
 
   console.log("");
   console.log(
-    `Travel ${travelYear}: not driven ${skatYear(db, travelYear).notDriven} d · km ${totals.total}`,
+    `Travel ${travelYear}: not driven ${skatYear(db, travelYear).notDrivenDays} d · km ${totals.total}`,
   );
 
   for (const office of totals.offices) {

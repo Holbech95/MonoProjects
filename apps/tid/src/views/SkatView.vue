@@ -63,7 +63,12 @@ const km = computed(() => (db.value ? kmTotals(db.value, year.value) : null));
  * opens a km row — even at 0 km, when its office has no distance yet.
  */
 const hasTravel = computed(
-  () => (skat.value?.notDriven ?? 0) > 0 || (km.value?.offices.length ?? 0) > 0,
+  () => (skat.value?.notDrivenDays ?? 0) > 0 || (km.value?.offices.length ?? 0) > 0,
+);
+
+/** Offices driven to with no distance configured: their km reads 0 until one is set. */
+const missingDistance = computed(() =>
+  (km.value?.offices ?? []).filter((office) => office.total === 0),
 );
 </script>
 
@@ -110,11 +115,11 @@ const hasTravel = computed(
               :variant="hasTravel ? 'default' : 'muted'"
             >
               <TableCell>{{ formatMonth(year, row.month) }}</TableCell>
-              <TableCell numeric>{{ row.notDriven }}</TableCell>
+              <TableCell numeric>{{ row.notDrivenDays }}</TableCell>
             </TableRow>
             <TableRow variant="summary">
               <TableCell>Year</TableCell>
-              <TableCell numeric>{{ skat.notDriven }}</TableCell>
+              <TableCell numeric>{{ skat.notDrivenDays }}</TableCell>
             </TableRow>
           </tbody>
         </Table>
@@ -157,6 +162,11 @@ const hasTravel = computed(
             </TableRow>
           </tbody>
         </Table>
+
+        <p v-if="missingDistance.length > 0" class="mt-3 text-sm text-[var(--ui-warning)]">
+          {{ missingDistance.map((office) => office.officeName).join(", ") }} has no distance set,
+          so its driven days read 0 km. Set it under Settings → Offices and they reprice.
+        </p>
       </Card>
     </template>
   </section>

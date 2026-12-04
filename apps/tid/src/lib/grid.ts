@@ -375,10 +375,15 @@ export function writeCell(
       });
     }
     case "transport": {
+      const row = segmentOf(current, segment);
       const transport = (value ?? "none") as Transport;
 
-      // A mode change drops the override: `drove` lets the office's distance
-      // price the day, and any other mode has no km at all (rule 10).
+      // Re-picking the mode you already have is not a change: the control emits
+      // for the selected item too, and nulling km here would silently wipe a
+      // typed override. A real mode change drops it — `drove` prices the day
+      // from the office's distance, and any other mode has no km at all.
+      if (transport === row.transport) return current;
+
       return withSegment(current, segment, { transport, km: null });
     }
     case "note":

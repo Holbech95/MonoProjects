@@ -4,9 +4,9 @@ Status: done
 Type: task
 Blocked by: 04
 
-_Delivered in `9aaeb26`, with review fixes in `429fa6a` and `6277a2f`.
-Acceptance ran against the mock fixture (`data-mock/`, never `data/`), reseeded
-before and after; the real file was only parsed, never written._
+_Delivered in `9aaeb26`, with review fixes in `429fa6a`, `6277a2f` and
+`74c35df`. Acceptance ran against the mock fixture (`data-mock/`, never `data/`),
+reseeded before and after; the real file was only parsed, never written._
 
 _Hand-check, sanity output vs an independent Python recomputation from
 `data-mock/db.json` (no import of `calc.ts`): every 2026 month's trips /
@@ -36,6 +36,29 @@ distance (total 0) instead of hiding the trip, `isYear` is shared by `/year` and
 `/skat`, `TravelCell` has one root, and `spec.md` states the no-distance km, the
 split-transport reset and what `pnpm check` vs `pnpm test` run._
 
+_Third round (the two-axis review of the whole change set), fixed in `74c35df`
+and its own audit follow-up: `travel.ts` now splits `storedKm` (the override
+worth saving) from `drivenKm` (what rule 10 charges) — the server and the grid
+persist only a typed override, so the office's distance keeps pricing its days
+instead of being frozen into each one. This reverses the first round's "settle
+km on every save": that pinned history, and §3's `km: null` never survived a
+save. Probed on the fixture: head-office distance 46 → 60 moved 2026 km
+966 → 1260 without rewriting an entry, a single 50 km override on 14 Sep stayed
+1250 (and 96 for September), and restoring 46 gave 970; the `/skat` page matched
+the independent Python recomputation at each step. Also: one `MAX_KM`
+replacing four `10000` literals; `TravelCell` emits `Transport`; the km cell
+stores nothing when re-picking the mode it already has (the control emits for
+the selected item, and nulling km there wiped a typed override); `tripsOfYear`
+gives `skatYear` and `kmTotals` one month walk; `SkatMonthRow`/`SkatYear` keep
+only the count they are for (`notDrivenDays`); `headOfficeDays` is removed in
+favour of `skatYear().notDrivenDays`; a driven office with no distance now says
+so under the km table instead of a silent 0 row._
+
+_Known caveat, recorded rather than migrated: rows saved between `9aaeb26` and
+`74c35df` hold the resolved distance as if it were a typed override, so they do
+not reprice. The real `data/db.json` held no entries, and `data-mock/` was
+reseeded, so no stored number is affected._
+
 _Declined, with reasons: `transport: 'none'` counts as not driven — rule 10 says
 "none of them is `drove`", and the ticket's bike example is one instance of it;
 `SkatMonthRow`/`SkatYear` live in `calc.ts` like `DaySummary`/`WeekSummary`
@@ -43,8 +66,10 @@ _Declined, with reasons: `transport: 'none'` counts as not driven — rule 10 sa
 navigation aid, and step 4 is met by the shared `travel.ts` derivation;
 `NumberInput`'s `inputmode="decimal"` is right for both km and the existing
 office distance; the segment shape living in `schemas.ts` and `server/inputs.ts`
-is the zod mirror, guarded by the drift check; `headOfficeDays` stays as the
-one-line alias for the name ticket 04 promised._
+is the zod mirror, guarded by the drift check; a `drove` segment "carrying km"
+(build 1) is met by the derivation — `TravelDay.segments[].km` is the priced
+distance — while the record holds only a typed override, which is what lets a
+corrected office distance reach old days._
 
 _Note: the dev server must be restarted after a schema change — a stale Vite
 middleware answered 500 with the old module graph; a fresh process returned
