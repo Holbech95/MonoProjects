@@ -38,11 +38,14 @@ session, so the "sha256 matches a remote file" half of the acceptance is still
 open. Reads (`rclone lsf`) and the dry run were the only Drive traffic._
 
 _Boot: `systemd-analyze verify` passes for `deploy/tid.service`;
-`systemctl --user enable --now tid` installed and enabled it. With the port free
-the unit answered 200 on `/` and `mode: real` from `/api/db`, and came back after
-`kill -9` (Restart=always). The full 4317 check after a login is **blocked while
-the user's `pnpm tid:mock` dev server holds 4317**; the unit was left enabled and
-stopped rather than killing that process._
+`systemctl --user enable --now tid` installed and enabled it, and it came back
+after `kill -9` (Restart=always). 4317 was held by the mock dev server for most
+of the session, so the unit was first proved on a temporary `PORT=4318` drop-in
+(200 on `/`, `mode: real`); once that server exited the unit was started for
+real and now serves `http://127.0.0.1:4317` from `dist/` with the real database
+(`mode: real`, `settings.locale: da`), Danish UI included. A logout/login cycle
+itself was still not exercised — the unit is enabled under `default.target`, so
+that is the one step left to watch by hand._
 
 _Review: a two-axis review of the whole change set (Standards + Spec), then a
 pass over the fixes as their own diff. Round 1 found the leaked card title, the
@@ -50,11 +53,25 @@ unglued day unit, the four ad-hoc kind maps, "1 days", the unverified Drive
 upload (rclone rejects `check file file`), the duplicate-holiday ordering bug
 and the ticket's own "11 days". Round 2 confirmed those and found two defects
 inside the holiday fix: removal keyed by date took the row it meant to keep, and
-a row without an `id` produced a record the schema rejects. All applied and
-re-driven. One note stands: the standing-approval marker lets the timer run
+a row without an `id` produced a record the schema rejects. A third two-axis
+pass over the final tree found no hard standards violation and no missing
+requirement; it did find four things that were applied — "Sum of 1 segments",
+`history.action.*` reading as a verb in English and a participle in Danish,
+three copies of the same dictionary lookup, and a prune that counted today's
+copy only from the next run (31 daily files) — plus a finding that
+`index.html` painted `lang="en"` before `/api/db` answered, now settled from the
+stored override like the colour mode._
+
+_Two findings were declined with reasons, not silently. "The Danish terms are
+translated in `en.ts`" misreads the line: it governs the Danish dictionary,
+where all five survive (Ferieår, Feriefridage, Afspadsering, Befordring,
+Normtid). The standing-approval marker does let the timer copy and prune
 unattended once the user records approval — the ticket asks for an unattended
-timer while AGENTS.md asks for approval per write, and the marker is the recorded
-answer; revoke it with `install.sh --revoke`._
+daily timer while AGENTS.md asks for approval before a Drive change, and the
+marker is that approval recorded once, revocable with `install.sh --revoke`; a
+per-write prompt cannot exist in a timer that runs at noon. The ticket's offset
+list is also wrong where it says "2. pinsedag +49": Whit Sunday is +49 and 2. pinsedag +50, which is what the generator uses and what the official 2027
+calendar shows._
 
 ## Read first
 
