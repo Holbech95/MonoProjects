@@ -78,8 +78,14 @@ const officeOptions = computed(() =>
     .filter((office) => office.active)
     .map((office) => ({ value: office.id, label: office.name })),
 );
+/**
+ * Reka refuses a `SelectItem` whose value is `""` — that string means "cleared"
+ * to a Select. So "no task" travels as a sentinel and becomes `null` on write.
+ */
+const TASK_NONE = "__none__";
+
 const taskOptions = computed(() => [
-  { value: "", label: "No task" },
+  { value: TASK_NONE, label: "No task" },
   ...(store.database?.taskTypes ?? [])
     .filter((task) => task.active)
     .map((task) => ({ value: task.id, label: task.name })),
@@ -448,10 +454,10 @@ async function createProject(): Promise<void> {
         <Select
           dense
           :options="taskOptions"
-          :model-value="work?.segments[0]?.taskTypeId ?? ''"
+          :model-value="work?.segments[0]?.taskTypeId ?? TASK_NONE"
           placeholder="Task"
           :aria-label="`Task for ${date}`"
-          @update:model-value="setCell(0, 'task', $event === '' ? null : $event)"
+          @update:model-value="setCell(0, 'task', $event === TASK_NONE ? null : $event)"
         />
       </TableCell>
 
@@ -575,9 +581,9 @@ async function createProject(): Promise<void> {
         <Select
           dense
           :options="taskOptions"
-          :model-value="segment.taskTypeId ?? ''"
+          :model-value="segment.taskTypeId ?? TASK_NONE"
           :aria-label="`Segment ${index + 1} task on ${date}`"
-          @update:model-value="setCell(index, 'task', $event === '' ? null : $event)"
+          @update:model-value="setCell(index, 'task', $event === TASK_NONE ? null : $event)"
         />
       </TableCell>
       <TableCell :data-r="mainRow + 1 + index" :data-c="9" dense>

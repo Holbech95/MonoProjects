@@ -5,8 +5,33 @@ serving `/api` and the built app from the same port, backed by one JSON file on
 disk. No auth, no cloud, no multi-user.
 
 Design and milestones live in the owning repo: `.scratch/tid/spec.md` and
-`.scratch/tid/issues/`. Ticket 01 delivered the scaffold below; the grid,
-balances, SKAT and vacation screens come in later tickets.
+`.scratch/tid/issues/`. Ticket 01 delivered the scaffold, 02 the settings
+catalogues and effective-dated rules, 03 the month grid — the balances, SKAT
+and vacation screens come in later tickets.
+
+## The month grid
+
+`/month/:year/:month` renders whole ISO weeks: one row per day, a subtotal row
+after each Sunday, weekends and holidays thin until they carry time, and two
+segments per day when a day was spent in two places. Every edit is written per
+day: 400 ms after you stop typing, one `PATCH /api/entries/:date` (or a `POST`
+when the day is new), optimistic in the table and rolled back if the server
+refuses.
+
+| Keys                   | What it does                                           |
+| ---------------------- | ------------------------------------------------------ |
+| Tab / Shift+Tab        | next / previous cell, browser order                    |
+| Enter, ↑ ↓             | same column, next / previous row                       |
+| ← →                    | previous / next cell (not inside a time or text caret) |
+| Ctrl+D                 | copy the previous day's row onto this date             |
+| Shift+click, Shift+↑ ↓ | select a range down one column                         |
+| Ctrl+Enter             | fill the selected range with the anchor cell's value   |
+| Ctrl+Z / Ctrl+Shift+Z  | undo / redo the last 50 grid edits of this session     |
+
+"Fill weekdays" writes 08:00–16:00 (or whatever the two time fields say) into
+every weekday of the month that has no entry yet, holidays and weekends
+excluded, as one undoable step. The clock button on a row opens its change-log
+history; the `＋` in the project cell creates a project without leaving the page.
 
 ## Run
 
@@ -39,14 +64,18 @@ pnpm --filter @monoprojects/tid start   # node server/index.ts
 
 ## Layout
 
-| Path                   | What                                                          |
-| ---------------------- | ------------------------------------------------------------- |
-| `src/`                 | Vue app: router, placeholder views, Pinia store for `/api/db` |
-| `server/store.ts`      | Path guard, validated read, atomic write, backup rotation     |
-| `server/app.ts`        | Hono app: `GET /api/health`, `GET /api/db`                    |
-| `server/dev-plugin.ts` | Mounts the API as Vite middleware so dev is one process       |
-| `server/index.ts`      | Production entry: `/api` + static `dist/` with SPA fallback   |
-| `scripts/mock-db.ts`   | Deterministic fixture generator                               |
+| Path                    | What                                                          |
+| ----------------------- | ------------------------------------------------------------- |
+| `src/`                  | Vue app: router, views, Pinia store for `/api/db`             |
+| `src/components/month/` | `MonthGrid`, `DayRow`, `DayHistory` — the grid compositions   |
+| `src/lib/grid.ts`       | the cell model: blank/split days, cell read/write, break rule |
+| `src/composables/`      | settings form status, the grid's edit session and undo stack  |
+| `server/store.ts`       | Path guard, validated read, atomic write, backup rotation     |
+| `server/app.ts`         | Hono app: `GET /api/db`, settings and catalogue routes        |
+| `server/entries.ts`     | Entry writes: create, replace, soft delete, restore           |
+| `server/dev-plugin.ts`  | Mounts the API as Vite middleware so dev is one process       |
+| `server/index.ts`       | Production entry: `/api` + static `dist/` with SPA fallback   |
+| `scripts/mock-db.ts`    | Deterministic fixture generator                               |
 
 Schemas and types come from `@monoprojects/tid-schema`; interface primitives come
 from `@monoprojects/ui`.
