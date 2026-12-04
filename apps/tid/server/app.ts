@@ -352,7 +352,7 @@ export function createApi(): TidApi {
         entityId: closed.close.id,
         action: "create",
         before: null,
-        after: closed,
+        after: closed.close,
       });
 
       return closed;

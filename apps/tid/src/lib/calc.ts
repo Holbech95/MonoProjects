@@ -310,6 +310,81 @@ function flexWindowStart(db: Database, asOf: ISODate): ISODate {
   }
 }
 
+/** The window that starts right after this one, if it has been materialised. */
+function nextVacationYear(db: Database, year: VacationYear): VacationYear | null {
+  return (
+    db.vacationYears
+      .filter((row) => row.startsOn > year.startsOn)
+      .sort((left, right) => left.startsOn.localeCompare(right.startsOn))[0] ?? null
+  );
+}
+
+/**
+ * The days a window owns alone: its start to the day before the next window
+ * starts (or its expiry, if that comes first). Windows overlap by design — 16
+ * months of validity starting every 12 — so the shared months count once, in
+ * the later window, and a carried balance can never count them twice.
+ */
+function ownWindowEnd(db: Database, year: VacationYear): ISODate {
+  const next = nextVacationYear(db, year);
+  const end = next === null ? year.expiresOn : addDays(next.startsOn, -1);
+
+  return end < year.expiresOn ? end : year.expiresOn;
+}
+
+/**
+ * Rule 9 for one vacation year: the contributions in the window's own part of
+ * the calendar, the corrections dated in it, and — when `carry` is on — the
+ * carry of every earlier close whose target window is this one. This is the
+ * number a close records and the number a vacation-year reset shows, so a chain
+ * of closes keeps the balance instead of dropping or doubling a carry.
+ */
+export function windowFlexBalance(
+  db: Database,
+  yearId: string,
+  asOf: ISODate,
+  carry = true,
+): Minutes {
+  const year = db.vacationYears.find((row) => row.id === yearId);
+
+  if (!year) return 0;
+
+  const boundary = ownWindowEnd(db, year);
+  const to = asOf < boundary ? asOf : boundary;
+
+  if (to < year.startsOn) return 0;
+
+  // A future entry inside the window still counts (rule 5); one past the
+  // boundary belongs to the next window and is not this window's number.
+  const latest = latestEntryDate(db);
+  const end = latest !== null && latest > to && latest <= boundary ? latest : to;
+  let total = 0;
+
+  for (const date of eachDate(year.startsOn, end)) {
+    if (!countsTowardBalance(db, date, asOf)) continue;
+    total += dayContribution(db, date);
+  }
+
+  for (const adjustment of db.flexAdjustments) {
+    if (adjustment.effectiveOn < year.startsOn || adjustment.effectiveOn > to) continue;
+    total += adjustment.minutes;
+  }
+
+  if (!carry) return total;
+
+  for (const close of db.yearCloses) {
+    if (close.closedAt.slice(0, 10) > asOf) continue;
+
+    const closed = db.vacationYears.find((row) => row.id === close.vacationYearId);
+
+    if (!closed || nextVacationYear(db, closed)?.id !== yearId) continue;
+
+    total += close.flexCarriedMinutes;
+  }
+
+  return total;
+}
+
 /**
  * Rule 9: Σ day contributions over counted days, plus corrections dated within
  * the window, folded into the running balance.
@@ -318,8 +393,20 @@ function flexWindowStart(db: Database, asOf: ISODate): ISODate {
  * draws today's balance down by its norm, while a future empty day does not
  * count at all. A booked vacation day is counted but balance-neutral (rule 4),
  * so it changes the ledger without moving the total.
+ *
+ * A vacation-year reset hands the month to `windowFlexBalance`, which is the
+ * only place a carried balance is added; every other reset sums from its own
+ * boundary and never carries.
  */
 export function flexBalance(db: Database, asOf: ISODate): Minutes {
+  const { reset, carryOver } = db.settings.flex;
+
+  if (reset === "vacation_year") {
+    const current = vacationYearContaining(db, asOf);
+
+    if (current) return windowFlexBalance(db, current.id, asOf, carryOver);
+  }
+
   const windowStart = flexWindowStart(db, asOf);
   // A balance is only defined from `asOf` at the latest: on a record whose
   // earliest row is in the future, starting there would skip today's own norm
@@ -337,25 +424,6 @@ export function flexBalance(db: Database, asOf: ISODate): Minutes {
   for (const adjustment of db.flexAdjustments) {
     if (adjustment.effectiveOn < start || adjustment.effectiveOn > asOf) continue;
     total += adjustment.minutes;
-  }
-
-  // A vacation-year reset discards the balance, but carrying is chosen per
-  // setting: the previous window's close record holds the balance it ended with.
-  // Only a close belonging to a window that has since been replaced counts —
-  // closing the window you are still in must not add the same balance again.
-  if (db.settings.flex.reset === "vacation_year" && db.settings.flex.carryOver) {
-    const current = vacationYearContaining(db, asOf);
-    const previous = current
-      ? (db.vacationYears
-          .filter((year) => year.startsOn < current.startsOn)
-          .sort((left, right) => left.startsOn.localeCompare(right.startsOn))
-          .at(-1) ?? null)
-      : null;
-    const close = previous
-      ? (db.yearCloses.find((row) => row.vacationYearId === previous.id) ?? null)
-      : null;
-
-    if (close) total += close.flexCarriedMinutes;
   }
 
   return total;

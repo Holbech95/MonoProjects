@@ -12,10 +12,10 @@ import {
 } from "@monoprojects/tid-schema";
 
 import {
-  flexBalance,
   lotAccrualMonth,
   vacationStatus,
   vacationYearContaining,
+  windowFlexBalance,
 } from "../src/lib/calc.ts";
 import { ApiError } from "./errors.ts";
 
@@ -269,6 +269,14 @@ export function resolveLotId(db: Database, date: ISODate, requested: string | nu
     return lot.id;
   }
 
+  // A closed window cannot take new spend: its lots were carried or forfeited.
+  if (window.closedAt !== null) {
+    throw new ApiError(
+      409,
+      `The ${window.id} vacation year is closed; book the day in a window that is still open.`,
+    );
+  }
+
   // The day before the booking, so an entry already on this date does not
   // consume the very day it is about to be recomputed for.
   const status = vacationStatus(db, window.id, addDays(date, -1));
@@ -332,7 +340,7 @@ export function closePreview(db: Database, yearId: string, today: ISODate): Clos
     statutoryLeftoverDays,
     proposedCarriedDays,
     forfeitedDays: roundDays(Math.max(0, expiringDays - proposedCarriedDays)),
-    flexBalanceMinutes: flexBalance(db, today),
+    flexBalanceMinutes: windowFlexBalance(db, yearId, today),
     alreadyClosed: year.closedAt !== null,
     carriedLotId: `lot-${next.id}-carried-${yearId}`,
   };
