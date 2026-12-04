@@ -1,6 +1,7 @@
 import type { EntryInput, ISODate } from "@monoprojects/tid-schema";
 import { computed, reactive, ref, type Ref } from "vue";
 
+import { t } from "../i18n";
 import { sameInput, toEntryInput } from "../lib/grid";
 import { useDatabaseStore } from "../stores/db";
 
@@ -118,6 +119,19 @@ export function useDaySession() {
    */
   async function commit(step: Step, options: Commit): Promise<void> {
     const ops = options.side === "before" ? [...step.ops].reverse() : [...step.ops];
+
+    // The server refuses a work segment with no project (`projectId` min 1). A
+    // fresh database has no projects, so a clicked "+" or a typed start would
+    // otherwise come back as a zod path in a banner; say what to do instead.
+    const missingProject = ops.some((op) => {
+      const target = op[options.side];
+      return target?.kind === "work" && target.segments.some((segment) => !segment.projectId);
+    });
+
+    if (missingProject) {
+      fail(step, t("grid.needsProject"));
+      return;
+    }
 
     inFlight += 1;
     refreshSaving();

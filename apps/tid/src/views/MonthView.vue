@@ -83,7 +83,7 @@ function fillWeekdays(): void {
 
   if (!defaults.projectId) {
     fillTone.value = "danger";
-    fillMessage.value = t("month.fillNoProject");
+    fillMessage.value = t("grid.needsProject");
     return;
   }
 
