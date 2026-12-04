@@ -4,9 +4,9 @@ import {
   type AbsenceEntry,
   type Database,
   dayNormMinutes,
+  drivenKm,
   type Entry,
   type EntryInput,
-  type ISODate,
   type WorkEntry,
   type WorkSegment,
 } from "@monoprojects/tid-schema";
@@ -92,23 +92,18 @@ function withAbsenceCost(db: Database, input: EntryInput): EntryInput {
 
 /**
  * Store order as 0..n-1 whatever order the client sent them in, and settle the
- * saved km (rule 10): a driven segment at a flagged office carries a number —
- * the one sent, else the office's distance — and nothing else carries km. A
- * client that omits km (an older row, or a fill that only wrote transport)
- * therefore cannot leave the record disagreeing with the SKAT page.
+ * saved km through the schema's own rule (rule 10) rather than a copy of it: a
+ * driven segment at a flagged office carries the km it sent or its office's
+ * distance, and nothing else carries any. An office with no distance yet stores
+ * null, so filling the distance in later still prices its recorded days.
  */
 function normaliseSegments(db: Database, segments: WorkSegment[]): WorkSegment[] {
   return [...segments]
     .sort((left, right) => left.order - right.order)
     .map((segment, index) => {
       const office = db.offices.find((row) => row.id === segment.officeId);
-      const drove = office?.travelRelevant === true && segment.transport === "drove";
 
-      return {
-        ...segment,
-        order: index,
-        km: drove ? (segment.km ?? office?.distanceFromHomeKm ?? 0) : null,
-      };
+      return { ...segment, order: index, km: drivenKm(office, segment) };
     });
 }
 

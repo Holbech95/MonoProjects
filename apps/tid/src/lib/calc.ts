@@ -103,18 +103,9 @@ export interface DaySummary {
   drove: boolean;
 }
 
-/** Rule 10: the day's travel-relevant segments, or null when it has none. */
-function dayTravel(db: Database, entry: Entry | null): TravelDay | null {
-  if (entry === null || entry.kind !== "work") return null;
-
-  const day = travelDay(entry.segments, db.offices);
-
-  return day.travelled ? day : null;
-}
-
 export function daySummary(db: Database, date: ISODate, today: ISODate): DaySummary {
   const entry = liveEntry(db, date);
-  const travel = dayTravel(db, entry);
+  const travel = tripOn(db, date);
 
   return {
     date,
@@ -658,9 +649,13 @@ export interface TripDay extends TravelDay {
 
 /** Rule 10 for one date: every travel-relevant segment, with its office and km. */
 export function tripOn(db: Database, date: ISODate): TripDay | null {
-  const day = dayTravel(db, liveEntry(db, date));
+  const entry = liveEntry(db, date);
 
-  return day === null ? null : { ...day, date };
+  if (entry === null || entry.kind !== "work") return null;
+
+  const day = travelDay(entry.segments, db.offices);
+
+  return day.travelled ? { ...day, date } : null;
 }
 
 /**
@@ -704,7 +699,9 @@ export function kmTotals(db: Database, year: number): KmTotals {
   for (let month = 1; month <= 12; month += 1) {
     for (const trip of tripsForMonth(db, year, month)) {
       for (const segment of trip.segments) {
-        if (segment.km === 0) continue;
+        // A driven trip with 0 km adds nothing; the row still exists, but an
+        // office that only ever drove 0 km is not shown as a table row.
+        if (!segment.drove) continue;
 
         const row = rows.get(segment.officeId) ?? {
           officeId: segment.officeId,
@@ -721,9 +718,9 @@ export function kmTotals(db: Database, year: number): KmTotals {
     }
   }
 
-  const offices = [...rows.values()].sort((left, right) =>
-    left.officeName.localeCompare(right.officeName),
-  );
+  const offices = [...rows.values()]
+    .filter((row) => row.total > 0)
+    .sort((left, right) => left.officeName.localeCompare(right.officeName));
 
   return { year, offices, months, total: months.reduce((total, km) => total + km, 0) };
 }
@@ -759,7 +756,7 @@ export function skatYear(db: Database, year: number): SkatYear {
     months.push({
       year,
       month,
-      days: trips.filter((trip) => trip.headOffice).length,
+      days: trips.filter((trip) => trip.notDriven).length,
       trips: trips.length,
       km: trips.reduce((total, trip) => total + trip.km, 0),
     });

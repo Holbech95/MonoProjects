@@ -6,6 +6,7 @@ import {
   type Database,
   clockToMinutes,
   daySpanMinutes,
+  drivenKm,
   type Entry,
   type EntryInput,
   type ISODate,
@@ -60,7 +61,6 @@ export type GridColumn =
   | "task"
   | "office"
   | "transport"
-  | "km"
   | "note"
   | "fraction"
   | "reason";
@@ -258,29 +258,9 @@ export function readCell(entry: EntryInput | null, segment: number, column: Grid
       return source.officeId;
     case "transport":
       return source.transport;
-    case "km":
-      return source.km;
     default:
       return null;
   }
-}
-
-/**
- * What the km cell shows: the driven km the record holds, or the office's
- * distance when it holds none. Rule 10 makes them the same number, so the cell
- * and the store disagree only between a save and the next one.
- */
-export function shownKm(
-  segment: Pick<WorkSegment, "officeId" | "transport" | "km">,
-  offices: readonly Office[],
-): number | null {
-  if (segment.transport !== "drove") return null;
-
-  const office = offices.find((row) => row.id === segment.officeId);
-
-  if (!office?.travelRelevant) return null;
-
-  return segment.km ?? office.distanceFromHomeKm ?? null;
 }
 
 /** The office a segment sits at, or undefined for a missing id. */
@@ -291,17 +271,6 @@ export function officeOf(
   return segment === null || segment === undefined
     ? undefined
     : offices.find((row) => row.id === segment.officeId);
-}
-
-/** Rule 10 at the cell: an unflagged office is not a trip, so it stores no km. */
-function travelKm(
-  office: Office | undefined,
-  transport: Transport,
-  current: number | null,
-): number | null {
-  if (!office?.travelRelevant || transport !== "drove") return null;
-
-  return current ?? office.distanceFromHomeKm ?? null;
 }
 
 /**
@@ -404,7 +373,7 @@ export function writeCell(
         transport,
         // The distance belongs to the place, so a move refills from the new
         // office rather than keeping the old office's number.
-        km: travelKm(office, transport, null),
+        km: drivenKm(office, { transport, km: null }),
       });
     }
     case "transport": {
@@ -414,18 +383,7 @@ export function writeCell(
 
       return withSegment(current, segment, {
         transport,
-        km: travelKm(office, transport, row.km),
-      });
-    }
-    case "km": {
-      // The office distance is the default, not a ceiling; 0 is allowed (a lift
-      // part of the way) and clears back to the distance when emptied.
-      if (value === null) return withSegment(current, segment, { km: null });
-
-      const km = Number(value);
-
-      return withSegment(current, segment, {
-        km: Number.isFinite(km) ? Math.min(10_000, Math.max(0, km)) : null,
+        km: drivenKm(office, { transport, km: row.km }),
       });
     }
     case "note":
@@ -433,6 +391,18 @@ export function writeCell(
     default:
       return current;
   }
+}
+
+/**
+ * The km override on one segment. It is not a table column: the transport cell
+ * carries it, so it is written through this rather than `writeCell`. An emptied
+ * field stores null, which sends rule 10 back to the office's distance.
+ */
+export function withKm(entry: WorkEntryInput, index: number, value: number | null): WorkEntryInput {
+  const km =
+    value === null || !Number.isFinite(value) ? null : Math.min(10_000, Math.max(0, value));
+
+  return withSegment(entry, index, { km });
 }
 
 /**

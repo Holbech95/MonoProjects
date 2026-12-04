@@ -49,14 +49,15 @@ export const Variants: Story = {
     setup() {
       const minutes = ref<number | null>(450);
       const km = ref<number | null>(46);
-      return { minutes, km };
+      const denseKm = ref<number | null>(12.5);
+      return { minutes, km, denseKm };
     },
     template: `
       <div class="flex max-w-32 flex-col gap-3">
         <NumberInput v-model="minutes" :step="15" />
         <NumberInput v-model="km" :min="0" :max="300" />
         <NumberInput :model-value="null" disabled />
-        <NumberInput v-model="km" dense :min="0" :max="300" :step="0.1" />
+        <NumberInput v-model="denseKm" dense :min="0" :max="300" :step="0.1" />
       </div>
     `,
   }),

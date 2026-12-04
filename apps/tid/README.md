@@ -7,8 +7,8 @@ disk. No auth, no cloud, no multi-user.
 Design and milestones live in the owning repo: `.scratch/tid/spec.md` and
 `.scratch/tid/issues/`. Ticket 01 delivered the scaffold, 02 the settings
 catalogues and effective-dated rules, 03 the month grid, 04 the balance
-arithmetic and the home, year, vacation and flex screens — SKAT and the Danish
-dictionary come later.
+arithmetic and the home, year, vacation and flex screens, 05 the travel km and
+the SKAT page — the Danish dictionary comes later.
 
 ## Balances, vacation and corrections
 
@@ -65,11 +65,12 @@ Rule 10 is a pure function in `@monoprojects/tid-schema` (`travel.ts`): a
 segment at a `travelRelevant` office is a trip, and a driven trip pays the
 segment's own `km` or, when it has none, the office's `distanceFromHomeKm`. The
 grid reveals the transport control only at a flagged office, fills km when you
-pick `drove`, and lets you edit it per segment; the server settles the same
-number on every save, so a record can never carry `drove` with no km. A date
-counts as a *non-driven head-office day* — the SKAT column — when it has a
-travel-relevant segment and none of them was driven, so a day split between home
-and the head office counts once and a bike counts as not driven.
+pick `drove`, and lets you edit it per segment; the server settles km through
+the same `drivenKm` rule on every save, so the record and the SKAT page cannot
+disagree. A date counts as a _non-driven head-office day_ — the SKAT column —
+when it has a travel-relevant segment and none of them was driven, so a day
+split between home and the head office counts once and a bike counts as not
+driven.
 
 ## The month grid
 
@@ -129,9 +130,9 @@ pnpm --filter @monoprojects/tid start   # node server/index.ts
 | Path                    | What                                                          |
 | ----------------------- | ------------------------------------------------------------- |
 | `src/`                  | Vue app: router, views, Pinia store for `/api/db`             |
-| `src/components/month/` | `MonthGrid`, `DayRow`, `DayHistory` — the grid compositions   |
+| `src/components/month/` | `MonthGrid`, `DayRow`, `TravelCell`, `DayHistory`             |
 | `src/lib/grid.ts`       | the cell model: blank/split days, cell read/write, break rule |
-| `src/lib/calc.ts`       | every balance figure: day/month/year/window, flex, lots       |
+| `src/lib/calc.ts`       | every derived figure: balances, lots, trips, km, SKAT months  |
 | `src/composables/`      | settings form status, the grid's edit session and undo stack  |
 | `server/store.ts`       | Path guard, validated read, atomic write, backup rotation     |
 | `server/app.ts`         | Hono app: `GET /api/db`, settings, catalogues, close, flex    |

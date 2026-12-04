@@ -33,25 +33,34 @@ export interface TravelDay {
    * The SKAT day: travelled, and nothing driven. A day with two segments (home
    * then head office) is still one day, and a bike counts as not driven.
    */
-  headOffice: boolean;
-}
-
-export function noTravel(): TravelDay {
-  return { segments: [], travelled: false, drove: false, km: 0, headOffice: false };
+  notDriven: boolean;
 }
 
 /**
- * Km for one segment: an unflagged office is not a trip and carries none; a
- * flagged office pays its distance only when driven, and the segment's own `km`
- * wins when it has one (0 km is a real override, not a missing value).
+ * The km a segment is recorded with, or null when it is not a driven trip to a
+ * flagged office. Null also covers an office with no distance configured: the
+ * record then holds no override, so a distance filled in later applies to the
+ * day instead of a stored 0 freezing it.
+ */
+export function drivenKm(
+  office: Office | undefined | null,
+  segment: Pick<WorkSegment, "transport" | "km">,
+): number | null {
+  if (!office?.travelRelevant || segment.transport !== "drove") return null;
+
+  return segment.km ?? office.distanceFromHomeKm;
+}
+
+/**
+ * Rule 10's number for one segment: the driven km, and 0 for anything that is
+ * not a priced trip. A segment's own `km` wins when it has one (0 km is a real
+ * override, not a missing value).
  */
 export function segmentKm(
   office: Office | undefined | null,
   segment: Pick<WorkSegment, "transport" | "km">,
 ): number {
-  if (!office?.travelRelevant || segment.transport !== "drove") return 0;
-
-  return segment.km ?? office.distanceFromHomeKm ?? 0;
+  return drivenKm(office, segment) ?? 0;
 }
 
 /** Rule 10 for one day's segments. */
@@ -80,6 +89,6 @@ export function travelDay(segments: readonly WorkSegment[], offices: readonly Of
     travelled: travelled.length > 0,
     drove,
     km: travelled.reduce((total, segment) => total + segment.km, 0),
-    headOffice: travelled.length > 0 && !drove,
+    notDriven: travelled.length > 0 && !drove,
   };
 }

@@ -19,7 +19,6 @@ import {
   DurationInput,
   Field,
   IconButton,
-  NumberInput,
   Select,
   TableCell,
   TableRow,
@@ -33,15 +32,15 @@ import {
   dayWorked,
   type GridColumn,
   type GridDefaults,
-  officeOf,
   removeSegment,
   differingSegments,
   segmentWorked,
-  shownKm,
+  withKm,
   writeCell,
 } from "../../lib/grid";
 import { formatDay } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
+import TravelCell from "./TravelCell.vue";
 
 const props = defineProps<{
   date: ISODate;
@@ -103,15 +102,6 @@ const TYPE_OPTIONS = [
   { value: "flex_off", label: "Flex off" },
 ];
 
-const TRANSPORT_OPTIONS = [
-  { value: "none", label: "None" },
-  { value: "drove", label: "Drove" },
-  { value: "colleague", label: "Colleague" },
-  { value: "bike", label: "Bike" },
-  { value: "public", label: "Transit" },
-  { value: "walk", label: "Walk" },
-];
-
 const FRACTION_OPTIONS = [
   { value: "0.25", label: "¼" },
   { value: "0.5", label: "½" },
@@ -155,14 +145,10 @@ const overridden = computed(() => work.value?.segments[0]?.minutes != null);
 // ── cell plumbing ──────────────────────────────────────────
 const offices = computed(() => store.database?.offices ?? []);
 
-/** Rule 10: transport exists only where the trip is recorded, and km only when driven. */
-function travelOffice(index: number): boolean {
-  return officeOf(work.value?.segments[index], offices.value)?.travelRelevant === true;
-}
+function setKm(index: number, value: number | null): void {
+  if (!work.value) return;
 
-function kmOf(index: number): number | null {
-  const segment = work.value?.segments[index];
-  return segment ? shownKm(segment, offices.value) : null;
+  emit("edit", withKm(work.value, index, value));
 }
 
 function setting(column: GridColumn, value: string | number | null, segment = 0): void {
@@ -558,35 +544,13 @@ async function createProject(): Promise<void> {
       </TableCell>
 
       <TableCell :data-r="mainRow" :data-c="10" dense :class="cellClass(mainRow, 10)">
-        <div v-if="travelOffice(0)" class="flex items-center gap-1">
-          <div class="min-w-0 flex-1">
-            <Select
-              dense
-              :options="TRANSPORT_OPTIONS"
-              :model-value="work?.segments[0]?.transport ?? 'none'"
-              :aria-label="`Transport for ${date}`"
-              @update:model-value="setCell(0, 'transport', $event)"
-            />
-          </div>
-          <div v-if="work?.segments[0]?.transport === 'drove'" class="w-16 shrink-0">
-            <NumberInput
-              dense
-              :model-value="kmOf(0)"
-              :min="0"
-              :max="10000"
-              :step="0.1"
-              placeholder="km"
-              :aria-label="`Km driven on ${date}`"
-              @update:model-value="setCell(0, 'km', $event)"
-            />
-          </div>
-        </div>
-        <span
-          v-else
-          class="text-xs text-[var(--ui-muted)]"
-          :title="`Transport is recorded at an office flagged for SKAT only`"
-          >—</span
-        >
+        <TravelCell
+          :segment="work?.segments[0] ?? null"
+          :offices="offices"
+          :label="`Transport for ${date}`"
+          @transport="setCell(0, 'transport', $event)"
+          @km="setKm(0, $event)"
+        />
       </TableCell>
 
       <TableCell :data-r="mainRow" :data-c="11" dense :class="cellClass(mainRow, 11)">
@@ -697,35 +661,13 @@ async function createProject(): Promise<void> {
         />
       </TableCell>
       <TableCell :data-r="mainRow + 1 + index" :data-c="10" dense>
-        <div v-if="travelOffice(index)" class="flex items-center gap-1">
-          <div class="min-w-0 flex-1">
-            <Select
-              dense
-              :options="TRANSPORT_OPTIONS"
-              :model-value="segment.transport"
-              :aria-label="`Segment ${index + 1} transport on ${date}`"
-              @update:model-value="setCell(index, 'transport', $event)"
-            />
-          </div>
-          <div v-if="segment.transport === 'drove'" class="w-16 shrink-0">
-            <NumberInput
-              dense
-              :model-value="kmOf(index)"
-              :min="0"
-              :max="10000"
-              :step="0.1"
-              placeholder="km"
-              :aria-label="`Segment ${index + 1} km on ${date}`"
-              @update:model-value="setCell(index, 'km', $event)"
-            />
-          </div>
-        </div>
-        <span
-          v-else
-          class="text-xs text-[var(--ui-muted)]"
-          :title="`Transport is recorded at an office flagged for SKAT only`"
-          >—</span
-        >
+        <TravelCell
+          :segment="segment"
+          :offices="offices"
+          :label="`Segment ${index + 1} transport on ${date}`"
+          @transport="setCell(index, 'transport', $event)"
+          @km="setKm(index, $event)"
+        />
       </TableCell>
       <TableCell dense></TableCell>
 

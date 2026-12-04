@@ -21,6 +21,11 @@ const router = useRouter();
 
 const db = computed(() => store.database);
 
+/** A plausible calendar year, so a hand-typed `?year=` cannot index the data. */
+function isYear(value: number): boolean {
+  return Number.isInteger(value) && value >= 1900 && value <= 2200;
+}
+
 /**
  * The years worth offering: every year a live entry touches, plus this one so an
  * empty year is still reachable. A deleted entry cannot contribute (rule 12),
@@ -33,16 +38,12 @@ const years = computed(() => {
     if (entry.deletedAt === null) set.add(Number(entry.date.slice(0, 4)));
   }
 
-  return [...set]
-    .filter((value) => Number.isInteger(value) && value >= 1900 && value <= 2200)
-    .sort((left, right) => right - left);
+  return [...set].filter(isYear).sort((left, right) => right - left);
 });
 
 const requested = Number(route.query.year);
 const year = ref(
-  Number.isInteger(requested) && requested >= 1900 && requested <= 2200
-    ? requested
-    : (years.value[0] ?? Number(localToday().slice(0, 4))),
+  isYear(requested) ? requested : (years.value[0] ?? Number(localToday().slice(0, 4))),
 );
 
 const yearOptions = computed(() =>

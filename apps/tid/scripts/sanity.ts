@@ -119,7 +119,7 @@ const lastMonth = year.expiresOn.slice(0, 7);
 while (`${cursorYear}-${pad(cursorMonth)}` <= lastMonth) {
   const summary = monthSummary(db, cursorYear, cursorMonth, asOf);
   const trips = tripsForMonth(db, cursorYear, cursorMonth);
-  const notDriven = trips.filter((trip) => trip.headOffice).length;
+  const notDriven = trips.filter((trip) => trip.notDriven).length;
   const km = trips.reduce((total, trip) => total + trip.km, 0);
 
   console.log(
