@@ -12,9 +12,11 @@ import {
 } from "@monoprojects/ui";
 import { computed, ref } from "vue";
 
-import { t, type MessageKey } from "../../i18n";
+import { t, tLotKind } from "../../i18n";
 import { vacationStatus } from "../../lib/calc";
-import { formatDate, formatDays, localDateOf, localToday } from "../../lib/format";
+import { formatDays } from "../../lib/days";
+import { formatDate, formatDaysUnit } from "../../lib/format";
+import { localDateOf, localToday } from "../../lib/today";
 import { useDatabaseStore } from "../../stores/db";
 import YearCloseDialog from "./YearCloseDialog.vue";
 
@@ -46,7 +48,7 @@ const closeRecord = computed(
 
 <template>
   <div v-if="active && status" class="flex flex-col gap-6">
-    <Card :title="`Vacation year ${active.id}`">
+    <Card :title="t('home.vacationYear', { id: active.id })">
       <template #header>
         <div class="flex flex-wrap items-center gap-2">
           <Badge :tone="active.closedAt === null ? 'accent' : 'neutral'">
@@ -77,7 +79,7 @@ const closeRecord = computed(
             {{ t("panel.earned") }}
           </dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">
-            {{ formatDays(status.earnedDays) }} d
+            {{ formatDaysUnit(status.earnedDays) }}
           </dd>
         </div>
         <div>
@@ -85,7 +87,7 @@ const closeRecord = computed(
             {{ t("panel.used") }}
           </dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">
-            {{ formatDays(status.usedDays) }} d
+            {{ formatDaysUnit(status.usedDays) }}
           </dd>
         </div>
         <div>
@@ -93,7 +95,7 @@ const closeRecord = computed(
             {{ t("panel.scheduled") }}
           </dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">
-            {{ formatDays(status.scheduledDays) }} d
+            {{ formatDaysUnit(status.scheduledDays) }}
           </dd>
         </div>
         <div>
@@ -101,7 +103,7 @@ const closeRecord = computed(
             {{ t("panel.remaining") }}
           </dt>
           <dd class="mt-1 text-xl font-semibold tabular-nums">
-            {{ formatDays(status.remainingDays) }} d
+            {{ formatDaysUnit(status.remainingDays) }}
           </dd>
         </div>
       </dl>
@@ -139,7 +141,7 @@ const closeRecord = computed(
             <TableCell>{{ row.lot.label }}</TableCell>
             <TableCell>
               <Badge :tone="row.lot.kind === 'special' ? 'accent' : 'neutral'">
-                {{ t(`lotKind.${row.lot.kind}` as MessageKey) }}
+                {{ tLotKind(row.lot.kind) }}
               </Badge>
             </TableCell>
             <TableCell numeric>{{ formatDays(row.lot.grantedDays) }}</TableCell>

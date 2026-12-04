@@ -14,7 +14,9 @@ import {
   vacationStatus,
   vacationWindowSummary,
 } from "../lib/calc";
-import { formatDate, formatDays, localToday } from "../lib/format";
+import { formatDays } from "../lib/days";
+import { formatDate, formatDaysUnit } from "../lib/format";
+import { localToday } from "../lib/today";
 import { useDatabaseStore } from "../stores/db";
 
 const store = useDatabaseStore();
@@ -202,7 +204,7 @@ const attention = computed<Attention[]>(() => {
               {{ t("home.vacationLeft") }}
             </dt>
             <dd class="mt-1 text-2xl font-semibold tabular-nums">
-              {{ formatDays(status.remainingDays) }} d
+              {{ formatDaysUnit(status.remainingDays) }}
             </dd>
             <p class="text-xs text-[var(--ui-muted)]">
               {{ t("home.ofEarned", { days: formatDays(status.earnedDays) }) }}
@@ -300,13 +302,13 @@ const attention = computed<Attention[]>(() => {
               <div>
                 <dt class="text-[var(--ui-muted)]">{{ t("home.vacationLeft") }}</dt>
                 <dd class="font-medium tabular-nums">
-                  {{ formatDays(entry.status.remainingDays) }} d
+                  {{ formatDaysUnit(entry.status.remainingDays) }}
                 </dd>
               </div>
               <div>
                 <dt class="text-[var(--ui-muted)]">{{ t("year.sick") }}</dt>
                 <dd class="font-medium tabular-nums">
-                  {{ formatDays(entry.summary.totals.sickDays) }} d
+                  {{ formatDaysUnit(entry.summary.totals.sickDays) }}
                 </dd>
               </div>
             </dl>

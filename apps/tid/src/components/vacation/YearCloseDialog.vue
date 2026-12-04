@@ -4,7 +4,7 @@ import { Button, Dialog, Field, Notice, TextInput } from "@monoprojects/ui";
 import { ref, watch } from "vue";
 
 import { t } from "../../i18n";
-import { formatDate, formatDays } from "../../lib/format";
+import { formatDate, formatDaysUnit } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 
 /**
@@ -72,21 +72,21 @@ watch(
 
       <dl class="grid grid-cols-2 gap-2">
         <dt class="text-[var(--ui-muted)]">{{ t("close.expiring") }}</dt>
-        <dd class="text-right tabular-nums">{{ formatDays(preview.expiringDays) }} d</dd>
+        <dd class="text-right tabular-nums">{{ formatDaysUnit(preview.expiringDays) }}</dd>
 
         <dt class="text-[var(--ui-muted)]">{{ t("close.statutoryLeft") }}</dt>
-        <dd class="text-right tabular-nums">{{ formatDays(preview.statutoryLeftoverDays) }} d</dd>
+        <dd class="text-right tabular-nums">{{ formatDaysUnit(preview.statutoryLeftoverDays) }}</dd>
 
         <dt class="text-[var(--ui-muted)]">
           {{ t("close.carriedInto", { id: preview.next.id }) }}
         </dt>
         <dd class="text-right font-medium tabular-nums">
-          {{ formatDays(preview.proposedCarriedDays) }} d
+          {{ formatDaysUnit(preview.proposedCarriedDays) }}
         </dd>
 
         <dt class="text-[var(--ui-muted)]">{{ t("close.forfeited") }}</dt>
         <dd class="text-right font-medium tabular-nums">
-          {{ formatDays(preview.forfeitedDays) }} d
+          {{ formatDaysUnit(preview.forfeitedDays) }}
         </dd>
 
         <dt class="text-[var(--ui-muted)]">{{ t("close.flexCarried") }}</dt>

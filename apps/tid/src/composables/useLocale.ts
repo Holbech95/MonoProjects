@@ -1,6 +1,6 @@
 import { computed } from "vue";
 
-import { locale, setLocale, t, type Locale } from "../i18n";
+import { locale, setLocale, type Locale } from "../i18n";
 import { useDatabaseStore } from "../stores/db";
 
 /**
@@ -29,5 +29,5 @@ export function useLocale() {
     return switchTo(next.value);
   }
 
-  return { locale: current, next, switchTo, toggle, t };
+  return { locale: current, next, switchTo, toggle };
 }

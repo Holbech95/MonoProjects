@@ -7,6 +7,8 @@
 const en = {
   // ── chrome ─────────────────────────────────────────────────
   "app.title": "tid · time registration",
+  "app.code.en": "EN",
+  "app.code.da": "DA",
   "app.mockBadge": "Mock data",
   "app.mainNav": "Main navigation",
   "app.switchLanguage": "Switch to {language}",
@@ -35,6 +37,8 @@ const en = {
   "common.confirm": "Confirm",
   "common.date": "Date",
   "common.days": "Days",
+  "common.dayUnit": "d",
+  "common.optionalHint": "Optional.",
   "common.delete": "Delete",
   "common.deleted": "Deleted.",
   "common.empty": "Empty",
@@ -164,7 +168,8 @@ const en = {
   "panel.nothingAtRisk": "Nothing is expiring with days left on it.",
   "panel.expiring": "{remaining} d of {lot} expire {date}",
   "panel.expiredOn": "{remaining} d of {lot} expired {date}",
-  "panel.daysLeft": "{count} days",
+  "panel.daysLeft.one": "{count} day",
+  "panel.daysLeft.other": "{count} days",
 
   "close.year.title": "Close {id}",
   "close.description":
@@ -245,7 +250,8 @@ const en = {
   "month.fillDone.other": "Filled {count} weekdays.",
   "month.fillDoneKept.one": "Filled {count} weekday, left {kept} with an entry alone.",
   "month.fillDoneKept.other": "Filled {count} weekdays, left {kept} with an entry alone.",
-  "month.fillNothing": "Nothing to fill: all {count} weekdays already have an entry.",
+  "month.fillNothing.one": "Nothing to fill: the one weekday already has an entry.",
+  "month.fillNothing.other": "Nothing to fill: all {count} weekdays already have an entry.",
   "month.fillEmpty": "No weekdays to fill in this month.",
   "month.loading": "Loading the month…",
   "month.invalid": "That is not a month — try {example}.",

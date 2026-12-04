@@ -1,6 +1,7 @@
 import type { ISODate } from "@monoprojects/tid-schema";
 
-import { localeTag } from "../i18n";
+import { localeTag, t } from "../i18n";
+import { formatDays } from "./days";
 
 /**
  * Date and number labels for the views. One place, so a day reads the same in
@@ -51,9 +52,12 @@ export function formatMonthName(month: number): string {
   return formatter({ month: "long" }).format(new Date(Date.UTC(2026, month - 1, 1)));
 }
 
-// Defined in `days.ts` so the hand-check script can use it without i18n.
-export { formatDays } from "./days";
+/** `Sep` / `sept.` — the narrow column headers of the SKAT km table. */
+export function formatMonthShort(year: number, month: number): string {
+  return formatter({ month: "short" }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
 
-// Re-exported for the views; the definitions live in `today.ts`, which the
-// server and the hand-check script import without pulling in i18n or Vue.
-export { isYear, localDateOf, localToday } from "./today";
+/** `12 d` — the unit comes from the dictionary, so it is not glued on twice. */
+export function formatDaysUnit(value: number): string {
+  return `${formatDays(value)} ${t("common.dayUnit")}`;
+}

@@ -13,7 +13,8 @@ import { useRoute, useRouter } from "vue-router";
 
 import { t } from "../i18n";
 import { kmTotals, skatYear } from "../lib/calc";
-import { formatMonth, isYear, localToday } from "../lib/format";
+import { formatMonth, formatMonthShort } from "../lib/format";
+import { isYear, localToday } from "../lib/today";
 import { useDatabaseStore } from "../stores/db";
 
 const store = useDatabaseStore();
@@ -138,7 +139,7 @@ const missingDistance = computed(() =>
             <tr>
               <TableHeader>{{ t("skat.office") }}</TableHeader>
               <TableHeader v-for="row in skat.months" :key="row.month" numeric>
-                {{ formatMonth(year, row.month).slice(0, 3) }}
+                {{ formatMonthShort(year, row.month) }}
               </TableHeader>
               <TableHeader numeric>{{ t("common.total") }}</TableHeader>
             </tr>

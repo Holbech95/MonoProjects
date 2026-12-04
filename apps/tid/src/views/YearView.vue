@@ -4,9 +4,11 @@ import { Badge, Card, EmptyState, Table, TableCell, TableHeader, TableRow } from
 import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
-import { t } from "../i18n";
+import { t, tLotKind } from "../i18n";
 import { daysBetween, yearSummary } from "../lib/calc";
-import { formatDate, formatDays, formatMonth, isYear, localToday } from "../lib/format";
+import { formatDays } from "../lib/days";
+import { formatDate, formatMonth } from "../lib/format";
+import { isYear, localToday } from "../lib/today";
 import { useDatabaseStore } from "../stores/db";
 
 const route = useRoute();
@@ -63,16 +65,6 @@ const lotRows = computed(() =>
     return { row, percent, bar: barTone(percent) };
   }),
 );
-
-function lotKind(kind: string): string {
-  return t(
-    kind === "special"
-      ? "lotKind.special"
-      : kind === "carried"
-        ? "lotKind.carried"
-        : "lotKind.statutory",
-  );
-}
 </script>
 
 <template>
@@ -171,7 +163,7 @@ function lotKind(kind: string): string {
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span class="flex items-center gap-2">
                 <Badge :tone="item.row.lot.kind === 'special' ? 'accent' : 'neutral'">
-                  {{ lotKind(item.row.lot.kind) }}
+                  {{ tLotKind(item.row.lot.kind) }}
                 </Badge>
                 <span class="font-medium">{{ item.row.lot.label }}</span>
                 <Badge v-if="item.row.closed" tone="neutral">{{ t("year.lotClosed") }}</Badge>

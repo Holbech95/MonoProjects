@@ -21,7 +21,7 @@ export function useRowFeedback() {
   async function attempt(
     id: string,
     action: () => Promise<unknown>,
-    success = "Saved.",
+    success: string,
   ): Promise<boolean> {
     try {
       await action();

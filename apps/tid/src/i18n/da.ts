@@ -7,6 +7,8 @@ import type { MessageKey } from "./en";
 const da: Record<MessageKey, string> = {
   // ── chrome ─────────────────────────────────────────────────
   "app.title": "tid · timeregistrering",
+  "app.code.en": "EN",
+  "app.code.da": "DA",
   "app.mockBadge": "Testdata",
   "app.mainNav": "Hovednavigation",
   "app.switchLanguage": "Skift til {language}",
@@ -35,6 +37,8 @@ const da: Record<MessageKey, string> = {
   "common.confirm": "Bekræft",
   "common.date": "Dato",
   "common.days": "Dage",
+  "common.dayUnit": "d",
+  "common.optionalHint": "Valgfrit.",
   "common.delete": "Slet",
   "common.deleted": "Slettet.",
   "common.empty": "Tom",
@@ -164,7 +168,8 @@ const da: Record<MessageKey, string> = {
   "panel.nothingAtRisk": "Intet udløber med dage tilbage på sig.",
   "panel.expiring": "{remaining} d af {lot} udløber den {date}",
   "panel.expiredOn": "{remaining} d af {lot} udløb den {date}",
-  "panel.daysLeft": "{count} dage",
+  "panel.daysLeft.one": "{count} dag",
+  "panel.daysLeft.other": "{count} dage",
 
   "close.year.title": "Luk {id}",
   "close.description":
@@ -244,7 +249,9 @@ const da: Record<MessageKey, string> = {
   "month.fillDone.other": "Udfyldte {count} hverdage.",
   "month.fillDoneKept.one": "Udfyldte {count} hverdag og lod {kept} med en registrering være.",
   "month.fillDoneKept.other": "Udfyldte {count} hverdage og lod {kept} med en registrering være.",
-  "month.fillNothing": "Intet at udfylde: alle {count} hverdage har allerede en registrering.",
+  "month.fillNothing.one": "Intet at udfylde: den ene hverdag har allerede en registrering.",
+  "month.fillNothing.other":
+    "Intet at udfylde: alle {count} hverdage har allerede en registrering.",
   "month.fillEmpty": "Ingen hverdage at udfylde i denne måned.",
   "month.loading": "Indlæser måneden…",
   "month.invalid": "Det er ikke en måned — prøv {example}.",
@@ -274,8 +281,8 @@ const da: Record<MessageKey, string> = {
   "grid.fractionAria": "Andel af {date}",
   "grid.reasonAria": "Årsag for {date}",
   "grid.absenceTitle": "{kind} · {fraction} af dagen, som registreret",
-  "grid.typeAria": "Type for {date}",
-  "grid.noteAria": "Note for {date}",
+  "grid.typeAria": "Type den {date}",
+  "grid.noteAria": "Note den {date}",
   "grid.startAria": "Start den {date}",
   "grid.endAria": "Slut den {date}",
   "grid.breakAria": "Pause afholdt den {date}",

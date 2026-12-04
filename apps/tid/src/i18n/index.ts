@@ -1,4 +1,5 @@
-import { computed, ref } from "vue";
+import type { AbsenceKind, VacationLot } from "@monoprojects/tid-schema";
+import { ref } from "vue";
 
 import da from "./da";
 import en, { type MessageKey } from "./en";
@@ -12,6 +13,24 @@ export type MessageKeyOrPlural = MessageKey | PluralKey<MessageKey>;
 
 const DICTIONARIES: Record<Locale, Record<string, string>> = { en, da };
 const STORAGE_KEY = "tid:locale";
+
+/**
+ * One exhaustive map per domain union, so a new absence kind or lot kind is a
+ * compile error here instead of a `type.` prefix leaking onto the page.
+ */
+const TYPE_KEYS: Record<AbsenceKind | "work", MessageKey> = {
+  work: "type.work",
+  vacation: "type.vacation",
+  special_leave: "type.special_leave",
+  sick: "type.sick",
+  flex_off: "type.flex_off",
+};
+
+const LOT_KEYS: Record<VacationLot["kind"], MessageKey> = {
+  statutory: "lotKind.statutory",
+  special: "lotKind.special",
+  carried: "lotKind.carried",
+};
 
 function isLocale(value: string | null): value is Locale {
   return value === "en" || value === "da";
@@ -28,9 +47,6 @@ function storedLocale(): Locale | null {
 }
 
 export const locale = ref<Locale>(storedLocale() ?? "en");
-
-/** The dictionary in force, so a caller can ask "does this key exist?". */
-export const messages = computed(() => DICTIONARIES[locale.value]);
 
 export function setLocale(next: Locale, persist = true): void {
   locale.value = next;
@@ -83,9 +99,16 @@ export function t(key: MessageKeyOrPlural, params?: Record<string, string | numb
   );
 }
 
-/** `t("type.work")` for a domain kind, without a cast at every call site. */
+/** `t("type.work")` for a domain kind; an unknown value reads as itself. */
 export function tKind(kind: string): string {
-  return t(`type.${kind}` as MessageKey);
+  const key = (TYPE_KEYS as Record<string, MessageKey | undefined>)[kind];
+  return key === undefined ? kind : t(key);
+}
+
+/** `t("lotKind.special")` for a vacation lot kind. */
+export function tLotKind(kind: string): string {
+  const key = (LOT_KEYS as Record<string, MessageKey | undefined>)[kind];
+  return key === undefined ? kind : t(key);
 }
 
 // Set on load as well as on switch, so the document language matches the

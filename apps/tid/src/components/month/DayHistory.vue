@@ -51,7 +51,7 @@ function describe(record: ChangeRecord): string {
 
   const absence = subject as Partial<AbsenceEntry>;
   return t("history.ofDay", {
-    kind: tKind(String(absence.kind ?? "")),
+    kind: tKind(absence.kind ?? t("history.entry")),
     fraction: absence.fraction ?? 1,
   });
 }

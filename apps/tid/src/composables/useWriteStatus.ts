@@ -11,7 +11,7 @@ export function useWriteStatus() {
   const message = ref("");
   const tone = ref<WriteTone>("success");
 
-  async function run(action: () => Promise<unknown>, success = "Saved."): Promise<boolean> {
+  async function run(action: () => Promise<unknown>, success: string): Promise<boolean> {
     try {
       await action();
       tone.value = "success";

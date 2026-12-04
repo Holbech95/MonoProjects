@@ -694,7 +694,7 @@ async function createProject(): Promise<void> {
       </Field>
       <Field
         :label="t('common.name')"
-        :hint="`${t('common.optional')}.`"
+        :hint="t('common.optionalHint')"
         html-for="grid-project-name"
       >
         <TextInput id="grid-project-name" v-model="projectDraft.name" />

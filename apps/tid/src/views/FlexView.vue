@@ -18,7 +18,9 @@ import { computed, reactive } from "vue";
 import { useWriteStatus } from "../composables/useWriteStatus";
 import { t } from "../i18n";
 import { flexBalance, minutesToDays } from "../lib/calc";
-import { formatDate, formatDays, localToday } from "../lib/format";
+import { formatDays } from "../lib/days";
+import { formatDate } from "../lib/format";
+import { localToday } from "../lib/today";
 import { useDatabaseStore } from "../stores/db";
 
 const store = useDatabaseStore();

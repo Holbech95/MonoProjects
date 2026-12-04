@@ -229,7 +229,7 @@ async function add() {
         </Field>
         <Field
           :label="t('common.name')"
-          :hint="`${t('common.optional')}.`"
+          :hint="t('common.optionalHint')"
           html-for="new-project-name"
         >
           <TextInput id="new-project-name" v-model="draft.name" />

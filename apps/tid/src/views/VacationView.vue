@@ -16,7 +16,9 @@ import { computed, ref, watch } from "vue";
 import VacationYearPanel from "../components/vacation/VacationYearPanel.vue";
 import { t, tKind } from "../i18n";
 import { currentVacationYear, vacationYearContaining } from "../lib/calc";
-import { formatDate, formatDays, localToday } from "../lib/format";
+import { formatDays } from "../lib/days";
+import { formatDate } from "../lib/format";
+import { localToday } from "../lib/today";
 import { toEntryInput } from "../lib/grid";
 import { useDatabaseStore } from "../stores/db";
 

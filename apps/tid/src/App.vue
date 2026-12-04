@@ -5,13 +5,13 @@ import { RouterLink, RouterView, useRoute } from "vue-router";
 import { Badge, Button } from "@monoprojects/ui";
 
 import { useLocale } from "./composables/useLocale";
-import { adoptSettingsLocale, localeTag, t } from "./i18n";
+import { adoptSettingsLocale, t } from "./i18n";
 import { useDatabaseStore } from "./stores/db";
 import { colourMode, cycleColourMode } from "./theme";
 
 const store = useDatabaseStore();
 const route = useRoute();
-const { locale, next, toggle } = useLocale();
+const { next, toggle } = useLocale();
 
 const now = new Date();
 const monthLink = `/month/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -46,7 +46,7 @@ const switchLabel = computed(() =>
     language: next.value === "da" ? t("language.da") : t("language.en"),
   }),
 );
-const switchText = computed(() => (next.value === "da" ? "DA" : "EN"));
+const switchText = computed(() => (next.value === "da" ? t("app.code.da") : t("app.code.en")));
 
 // The tab title is a string like any other, so it flips with the switch.
 watchEffect(() => {
@@ -62,7 +62,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen" :lang="localeTag()">
+  <div class="min-h-screen">
     <header
       class="border-b border-[var(--ui-border)] bg-[var(--ui-surface)]"
       :class="isMock ? 'border-t-4 border-t-[var(--ui-warning)]' : ''"
