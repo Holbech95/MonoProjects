@@ -1,0 +1,35 @@
+{
+  "name": "@monoprojects/tid",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "start": "node server/index.ts",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "mock": "TID_MODE=mock TID_DATA_DIR=./data-mock vp dev",
+    "mock:seed": "TID_MODE=mock node scripts/mock-db.ts --if-empty",
+    "mock:reset": "TID_MODE=mock node scripts/mock-db.ts --reset"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@monoprojects/tid-schema": "workspace:*",
+    "@monoprojects/ui": "workspace:*",
+    "hono": "^4.13.23",
+    "pinia": "^3.0.4",
+    "reka-ui": "^2.12.0",
+    "vue": "^3.5.46",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0",
+    "vue-tsc": "^3.3.14"
+  }
+}

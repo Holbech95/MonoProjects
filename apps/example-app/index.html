@@ -1,10 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-mode="system" data-palette="default">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f8fafc" />
     <title>MonoProjects · Vue Starter</title>
+    <script>
+      // Applies the stored colour mode before first paint, so the page never
+      // flashes the wrong theme. Keep this key in sync with src/theme.ts.
+      (function () {
+        try {
+          var stored = localStorage.getItem("example-app:mode");
+          var mode =
+            stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
+          document.documentElement.dataset.mode = mode;
+        } catch (error) {
+          /* private mode: fall through to the system default */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

@@ -3,10 +3,14 @@
   "private": true,
   "scripts": {
     "dev": "vp -C apps/example-app dev",
+    "tid": "vp -C apps/tid dev",
+    "tid:mock": "pnpm --filter @monoprojects/tid mock",
+    "tid:mock:seed": "pnpm --filter @monoprojects/tid mock:seed",
+    "tid:mock:reset": "pnpm --filter @monoprojects/tid mock:reset",
     "build": "vp run -r build",
     "test": "vp run --filter @monoprojects/example-lib build && vp test run",
     "lint": "vp lint",
-    "check": "vp check && vp run --filter @monoprojects/example-app typecheck"
+    "check": "vp check && vp run --filter @monoprojects/tid-schema typecheck && vp run --filter @monoprojects/example-app typecheck && vp run --filter @monoprojects/tid typecheck && vp run --filter @monoprojects/ui check"
   },
   "devDependencies": {
     "vite-plus": "1.8.0"

@@ -1,15 +1,27 @@
 import { defineConfig } from "vite-plus";
 
+const generated = [
+  ".agents/**",
+  "node_modules/**",
+  "**/dist/**",
+  "**/storybook-static/**",
+  "apps/tid/data/**",
+  "apps/tid/data-mock/**",
+];
+
 export default defineConfig({
+  // No `defaultPackage`: bare `vp dev` / `build` / `preview` at the root open the
+  // package picker on purpose — the app you want is not always the same one.
+  // Point a single run somewhere with `vp dev apps/<app>` or `vp -C apps/<app> …`.
   fmt: {
-    ignorePatterns: [".agents/**", "node_modules/**", "**/dist/**"],
+    ignorePatterns: generated,
   },
   lint: {
-    ignorePatterns: [".agents/**", "node_modules/**", "**/dist/**"],
+    ignorePatterns: generated,
     plugins: ["typescript"],
     overrides: [
       {
-        files: ["apps/example-app/**/*.vue"],
+        files: ["**/*.vue"],
         plugins: ["vue"],
       },
     ],

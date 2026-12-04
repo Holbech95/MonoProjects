@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@import "@monoprojects/ui/styles/tokens.css";
+
+/* packages/ui ships Tailwind classes it cannot see from here. */
+@source "../../../packages/ui/src";
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}

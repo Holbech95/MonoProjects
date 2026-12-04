@@ -1,0 +1,115 @@
+/*
+ * Design tokens for @monoprojects/ui.
+ *
+ * Eleven variables per palette, resolved from two independent attributes the
+ * app puts on `<html>`: `data-palette` picks the set, `data-mode` picks light or
+ * dark (`system` follows `prefers-color-scheme`).
+ *
+ * Dark values are chosen for contrast against `--ui-surface`, not inverted from
+ * the light ones: every pair below clears WCAG AA for body text.
+ *
+ * The dark block appears twice per palette — once for a forced `dark`, once
+ * inside the media query for `system`. Plain CSS cannot share one declaration
+ * block across a media query, so keep the two copies identical.
+ */
+
+/* ── default palette · light ─────────────────────────────── */
+:root,
+[data-palette="default"] {
+  --ui-bg: #f4f6f9;
+  --ui-surface: #ffffff;
+  --ui-fg: #0f1a24;
+  --ui-muted: #5a6a7a;
+  --ui-border: #d6dee7;
+  --ui-accent: #0f766e;
+  --ui-accent-fg: #ffffff;
+  --ui-danger: #b42318;
+  --ui-success: #0a7a45;
+  --ui-warning: #8a5a00;
+  --ui-radius: 0.5rem;
+}
+
+/* ── default palette · dark ──────────────────────────────── */
+[data-palette="default"][data-mode="dark"] {
+  --ui-bg: #0a1017;
+  --ui-surface: #131b24;
+  --ui-fg: #e8eef5;
+  --ui-muted: #9dacba;
+  --ui-border: #26323f;
+  --ui-accent: #2dd4bf;
+  --ui-accent-fg: #04201c;
+  --ui-danger: #ff9a90;
+  --ui-success: #4ade80;
+  --ui-warning: #fbbf24;
+}
+
+/* ── sand palette · light: warmer, softer corners ────────── */
+[data-palette="sand"] {
+  --ui-bg: #f7f1e8;
+  --ui-surface: #fffdf9;
+  --ui-fg: #241a10;
+  --ui-muted: #6f6152;
+  --ui-border: #e2d5c3;
+  --ui-accent: #9a3412;
+  --ui-accent-fg: #fff7ed;
+  --ui-danger: #b42318;
+  --ui-success: #15803d;
+  --ui-warning: #92400e;
+  --ui-radius: 0.75rem;
+}
+
+/* ── sand palette · dark ─────────────────────────────────── */
+[data-palette="sand"][data-mode="dark"] {
+  --ui-bg: #12100d;
+  --ui-surface: #1c1814;
+  --ui-fg: #f0e8de;
+  --ui-muted: #b2a394;
+  --ui-border: #33291f;
+  --ui-accent: #fb923c;
+  --ui-accent-fg: #2a1405;
+  --ui-danger: #ffa3a3;
+  --ui-success: #6ee7a8;
+  --ui-warning: #fcd34d;
+}
+
+/* ── native controls follow the same switch ──────────────── */
+:root {
+  color-scheme: light;
+}
+
+[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+[data-mode="system"] {
+  color-scheme: light dark;
+}
+
+/* ── system: the same dark blocks, driven by the OS ──────── */
+@media (prefers-color-scheme: dark) {
+  [data-palette="default"][data-mode="system"] {
+    --ui-bg: #0a1017;
+    --ui-surface: #131b24;
+    --ui-fg: #e8eef5;
+    --ui-muted: #9dacba;
+    --ui-border: #26323f;
+    --ui-accent: #2dd4bf;
+    --ui-accent-fg: #04201c;
+    --ui-danger: #ff9a90;
+    --ui-success: #4ade80;
+    --ui-warning: #fbbf24;
+  }
+
+  [data-palette="sand"][data-mode="system"] {
+    --ui-bg: #12100d;
+    --ui-surface: #1c1814;
+    --ui-fg: #f0e8de;
+    --ui-muted: #b2a394;
+    --ui-border: #33291f;
+    --ui-accent: #fb923c;
+    --ui-accent-fg: #2a1405;
+    --ui-danger: #ffa3a3;
+    --ui-success: #6ee7a8;
+    --ui-warning: #fcd34d;
+  }
+}

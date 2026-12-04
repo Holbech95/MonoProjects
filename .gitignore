@@ -1,4 +1,14 @@
 node_modules/
 pnpm-debug.log*
 dist/
+storybook-static/
 .vite/
+
+# tid's real hours and mock fixtures are local data, never committed.
+# Ignoring the children (not the directory) keeps each `.gitignore` committable;
+# that file re-ignores everything else, so the data stays ignored even if these
+# lines are ever removed.
+apps/tid/data/*
+!apps/tid/data/.gitignore
+apps/tid/data-mock/*
+!apps/tid/data-mock/.gitignore

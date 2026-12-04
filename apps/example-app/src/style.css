@@ -1,1 +1,10 @@
 @import "tailwindcss";
+@import "@monoprojects/ui/styles/tokens.css";
+
+/* packages/ui ships Tailwind classes it cannot see from here. */
+@source "../../../packages/ui/src";
+
+body {
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+}

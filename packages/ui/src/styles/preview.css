@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@source "../src";
+
+/* The preview root carries data-mode/data-palette, so the stage paints itself
+   with the same tokens the app uses. */
+body {
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
