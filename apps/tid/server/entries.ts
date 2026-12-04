@@ -72,22 +72,16 @@ function withAbsenceCost(db: Database, input: EntryInput): EntryInput {
     );
   }
 
-  // Keeping the spend as it was keeps its snapshot and its lot: editing a note
-  // must not re-cost a historical day under a norm that has moved since.
-  if (
-    (input.kind === "vacation" || input.kind === "special_leave") &&
-    existing !== null &&
-    existing.kind !== "work" &&
-    sameSpend(before, after)
-  ) {
-    return { ...input, costMinutes: existing.costMinutes, lotId: existing.lotId };
-  }
-
   if (input.kind === "work") return input;
 
-  const costMinutes = Math.round(
-    dayNormMinutes(db.settings, input.date, db.holidays) * input.fraction,
-  );
+  // What a day consumed is its date and fraction. A lot or kind change does not
+  // re-consume it, so the stored snapshot survives a reassignment; only a new
+  // day or a different fraction is costed against the norm in force now.
+  const keepsCost =
+    existing !== null && existing.kind !== "work" && existing.fraction === input.fraction;
+  const costMinutes = keepsCost
+    ? existing.costMinutes
+    : Math.round(dayNormMinutes(db.settings, input.date, db.holidays) * input.fraction);
 
   if (input.kind === "sick" || input.kind === "flex_off") {
     return { ...input, costMinutes, lotId: null };
