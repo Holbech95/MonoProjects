@@ -12,7 +12,7 @@ import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { kmTotals, skatYear } from "../lib/calc";
-import { formatMonth, localToday } from "../lib/format";
+import { formatMonth, isYear, localToday } from "../lib/format";
 import { useDatabaseStore } from "../stores/db";
 
 const store = useDatabaseStore();
@@ -20,11 +20,6 @@ const route = useRoute();
 const router = useRouter();
 
 const db = computed(() => store.database);
-
-/** A plausible calendar year, so a hand-typed `?year=` cannot index the data. */
-function isYear(value: number): boolean {
-  return Number.isInteger(value) && value >= 1900 && value <= 2200;
-}
 
 /**
  * The years worth offering: every year a live entry touches, plus this one so an

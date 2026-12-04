@@ -718,9 +718,9 @@ export function kmTotals(db: Database, year: number): KmTotals {
     }
   }
 
-  const offices = [...rows.values()]
-    .filter((row) => row.total > 0)
-    .sort((left, right) => left.officeName.localeCompare(right.officeName));
+  const offices = [...rows.values()].sort((left, right) =>
+    left.officeName.localeCompare(right.officeName),
+  );
 
   return { year, offices, months, total: months.reduce((total, km) => total + km, 0) };
 }

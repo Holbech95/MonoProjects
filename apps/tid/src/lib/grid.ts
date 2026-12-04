@@ -395,14 +395,24 @@ export function writeCell(
 
 /**
  * The km override on one segment. It is not a table column: the transport cell
- * carries it, so it is written through this rather than `writeCell`. An emptied
- * field stores null, which sends rule 10 back to the office's distance.
+ * carries it, so it is written through this rather than `writeCell` — and
+ * settled through the same `drivenKm` rule the server applies, so a value typed
+ * outside a priced trip cannot linger as an override the next save would drop.
+ * An emptied field falls back to the office's distance.
  */
-export function withKm(entry: WorkEntryInput, index: number, value: number | null): WorkEntryInput {
+export function withKm(
+  entry: WorkEntryInput,
+  index: number,
+  value: number | null,
+  offices: readonly Office[],
+): WorkEntryInput {
+  const segment = segmentOf(entry, index);
   const km =
     value === null || !Number.isFinite(value) ? null : Math.min(10_000, Math.max(0, value));
 
-  return withSegment(entry, index, { km });
+  return withSegment(entry, index, {
+    km: drivenKm(officeOf(segment, offices), { transport: segment.transport, km }),
+  });
 }
 
 /**

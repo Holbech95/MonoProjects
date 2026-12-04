@@ -64,3 +64,11 @@ export function localDateOf(instant: string): ISODate {
 export function localToday(): ISODate {
   return localDateOf(new Date().toISOString());
 }
+
+/**
+ * A plausible calendar year: an integer between 1900 and 2200. One predicate, so
+ * a route param and a hand-typed `?year=` cannot disagree about what a year is.
+ */
+export function isYear(value: number): boolean {
+  return Number.isInteger(value) && value >= 1900 && value <= 2200;
+}

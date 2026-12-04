@@ -148,7 +148,7 @@ const offices = computed(() => store.database?.offices ?? []);
 function setKm(index: number, value: number | null): void {
   if (!work.value) return;
 
-  emit("edit", withKm(work.value, index, value));
+  emit("edit", withKm(work.value, index, value, offices.value));
 }
 
 function setting(column: GridColumn, value: string | number | null, segment = 0): void {

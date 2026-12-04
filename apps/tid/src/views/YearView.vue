@@ -5,7 +5,7 @@ import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { daysBetween, yearSummary } from "../lib/calc";
-import { formatDate, formatDays, formatMonth, localToday } from "../lib/format";
+import { formatDate, formatDays, formatMonth, isYear, localToday } from "../lib/format";
 import { useDatabaseStore } from "../stores/db";
 
 const route = useRoute();
@@ -13,9 +13,7 @@ const store = useDatabaseStore();
 const today = localToday();
 
 const year = computed(() => Number(route.params.year));
-const valid = computed(
-  () => Number.isInteger(year.value) && year.value >= 1900 && year.value <= 2200,
-);
+const valid = computed(() => isYear(year.value));
 
 const db = computed(() => store.database);
 const summary = computed(() =>

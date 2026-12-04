@@ -44,33 +44,36 @@ const km = computed(() => (props.segment ? drivenKm(office.value, props.segment)
 </script>
 
 <template>
-  <div v-if="travelRelevant" class="flex items-center gap-1">
-    <div class="min-w-0 flex-1">
-      <Select
-        dense
-        :options="TRANSPORT_OPTIONS"
-        :model-value="segment?.transport ?? 'none'"
-        :aria-label="label"
-        @update:model-value="emit('transport', $event ?? 'none')"
-      />
+  <!-- One root, so a class or data- attribute on the cell is not dropped. -->
+  <div>
+    <div v-if="travelRelevant" class="flex items-center gap-1">
+      <div class="min-w-0 flex-1">
+        <Select
+          dense
+          :options="TRANSPORT_OPTIONS"
+          :model-value="segment?.transport ?? 'none'"
+          :aria-label="label"
+          @update:model-value="emit('transport', $event ?? 'none')"
+        />
+      </div>
+      <div v-if="drove" class="w-16 shrink-0">
+        <NumberInput
+          dense
+          :model-value="km"
+          :min="0"
+          :max="10000"
+          :step="0.1"
+          placeholder="km"
+          :aria-label="`${label} — km`"
+          @update:model-value="emit('km', $event)"
+        />
+      </div>
     </div>
-    <div v-if="drove" class="w-16 shrink-0">
-      <NumberInput
-        dense
-        :model-value="km"
-        :min="0"
-        :max="10000"
-        :step="0.1"
-        placeholder="km"
-        :aria-label="`${label} — km`"
-        @update:model-value="emit('km', $event)"
-      />
-    </div>
+    <span
+      v-else
+      class="text-xs text-[var(--ui-muted)]"
+      title="Transport is recorded at an office flagged for SKAT only"
+      >—</span
+    >
   </div>
-  <span
-    v-else
-    class="text-xs text-[var(--ui-muted)]"
-    title="Transport is recorded at an office flagged for SKAT only"
-    >—</span
-  >
 </template>
