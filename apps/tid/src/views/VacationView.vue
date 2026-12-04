@@ -57,6 +57,8 @@ interface SpendRow {
   lotId: string | null;
   lotOptions: { value: string; label: string }[];
   yearId: string;
+  /** A closed window's spend is frozen, so its lot cannot move. */
+  lotLocked: boolean;
   entry: AbsenceEntry;
 }
 
@@ -92,6 +94,7 @@ const history = computed<SpendRow[]>(() => {
         lotId: entry.lotId,
         lotOptions,
         yearId: lot?.yearId ?? "—",
+        lotLocked: window !== null && window.closedAt !== null,
         entry,
       };
     })
@@ -169,6 +172,7 @@ async function reassign(row: SpendRow, lotId: string | null): Promise<void> {
                     :model-value="row.lotId"
                     :options="row.lotOptions"
                     dense
+                    :disabled="row.lotLocked"
                     :aria-label="`Lot for ${row.date}`"
                     @update:model-value="reassign(row, $event)"
                   />

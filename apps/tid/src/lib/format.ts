@@ -54,8 +54,13 @@ export function formatDays(value: number): string {
     : rounded.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
 }
 
+/** An instant → its calendar day in local time. */
+export function localDateOf(instant: string): ISODate {
+  const date = new Date(instant);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
 /** Today as a calendar date in local time — `toISOString` would be yesterday in Jutland. */
 export function localToday(): ISODate {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  return localDateOf(new Date().toISOString());
 }

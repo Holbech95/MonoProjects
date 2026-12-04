@@ -13,7 +13,7 @@ import {
 import { computed, ref } from "vue";
 
 import { vacationStatus } from "../../lib/calc";
-import { formatDate, formatDays, localToday } from "../../lib/format";
+import { formatDate, formatDays, localDateOf, localToday } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
 import YearCloseDialog from "./YearCloseDialog.vue";
 
@@ -101,7 +101,7 @@ const closeRecord = computed(
         v-if="closeRecord"
         class="mt-4"
         tone="neutral"
-        :message="`Closed ${formatDate(closeRecord.closedAt.slice(0, 10))} — carried ${formatDays(closeRecord.carriedDays)} d, forfeited ${formatDays(closeRecord.forfeitedDays)} d, flex ${formatMinutes(closeRecord.flexCarriedMinutes)}.`"
+        :message="`Closed ${formatDate(localDateOf(closeRecord.closedAt))} — carried ${formatDays(closeRecord.carriedDays)} d, forfeited ${formatDays(closeRecord.forfeitedDays)} d, flex ${formatMinutes(closeRecord.flexCarriedMinutes)}.`"
       />
     </Card>
 

@@ -25,38 +25,65 @@ import { liveEntry, vacationYearContaining } from "../src/lib/calc.ts";
  * change record, so the per-day history drawer can replay any of them.
  */
 
+interface SpendSnapshot {
+  kind: "vacation" | "special_leave";
+  lotId: string | null;
+  fraction: number;
+}
+
+/** The spend a booking represents, or null for a work day or a non-lot absence. */
+function spendOf(entry: Entry | EntryInput | null): SpendSnapshot | null {
+  if (entry === null) return null;
+  if (entry.kind !== "vacation" && entry.kind !== "special_leave") return null;
+
+  return { kind: entry.kind, lotId: entry.lotId, fraction: entry.fraction };
+}
+
+function sameSpend(before: SpendSnapshot | null, after: SpendSnapshot | null): boolean {
+  if (before === null || after === null) return before === after;
+
+  return (
+    before.kind === after.kind && before.lotId === after.lotId && before.fraction === after.fraction
+  );
+}
+
 /**
  * A vacation or special booking spends a lot at save time (rule 7), and every
  * absence records what it cost at the norm in force that day — so a day logged
  * under last year's schedule keeps its own number. The server owns both, which
  * is why a lot override is the only part of this the client can send.
  *
- * A closed window is spent out: its leftovers were carried or forfeited, so a
- * new booking there (or a change of lot on an old one) is refused. Editing the
- * note, reason or fraction of a booking that keeps its lot still works.
+ * A closed window is spent out: its leftovers were carried or forfeited, so its
+ * spend is frozen. A booking there can change its note or reason, but not its
+ * lot, fraction or kind, and it cannot be created, deleted or restored; a work
+ * day cannot be turned into spend either. Refusing the frame and not its undo
+ * is the trap — the whole shape changes or none of it does.
  */
 function withAbsenceCost(db: Database, input: EntryInput): EntryInput {
-  if (input.kind === "work") return input;
+  const existing = liveEntry(db, input.date);
+  const window = vacationYearContaining(db, input.date);
+  const before = spendOf(existing);
+  const after = spendOf(input);
 
-  const spends = input.kind === "vacation" || input.kind === "special_leave";
-  const window = spends ? vacationYearContaining(db, input.date) : null;
-
-  if (window !== null && window.closedAt !== null) {
-    const existing = liveEntry(db, input.date);
-    const keepsLot =
-      existing !== null &&
-      existing.kind !== "work" &&
-      existing.kind === input.kind &&
-      existing.lotId !== null &&
-      existing.lotId === input.lotId;
-
-    if (!keepsLot) {
-      throw new ApiError(
-        409,
-        `The ${window.id} vacation year is closed; book the day in a window that is still open.`,
-      );
-    }
+  if (window !== null && window.closedAt !== null && !sameSpend(before, after)) {
+    throw new ApiError(
+      409,
+      `The ${window.id} vacation year is closed; its days cannot be booked, changed or removed.`,
+    );
   }
+
+  // Keeping the spend as it was keeps its snapshot and its lot: editing a note
+  // must not re-cost a historical day under a norm that has moved since.
+  if (
+    (input.kind === "vacation" || input.kind === "special_leave") &&
+    existing !== null &&
+    existing.kind !== "work" &&
+    sameSpend(before, after)
+  ) {
+    return { ...input, costMinutes: existing.costMinutes, lotId: existing.lotId };
+  }
+
+  if (input.kind === "work") return input;
 
   const costMinutes = Math.round(
     dayNormMinutes(db.settings, input.date, db.holidays) * input.fraction,
@@ -106,6 +133,20 @@ function assertReferences(db: Database, input: EntryInput): void {
       throw new ApiError(400, `${at}: a segment needs times or a duration.`);
     }
   });
+}
+
+/** A closed window's spend is frozen: a booking there cannot leave or come back. */
+function assertSpendNotFrozen(db: Database, entry: Entry): void {
+  if (entry.kind !== "vacation" && entry.kind !== "special_leave") return;
+
+  const window = vacationYearContaining(db, entry.date);
+
+  if (window !== null && window.closedAt !== null) {
+    throw new ApiError(
+      409,
+      `The ${window.id} vacation year is closed; its days cannot be booked, changed or removed.`,
+    );
+  }
 }
 
 /** Where an entry sits in the store, or a 404 the API can show. */
@@ -228,6 +269,8 @@ export function registerEntries(app: Hono, context: DataContext): void {
         throw new ApiError(409, `Entry ${id} is already deleted. Restore it instead.`);
       }
 
+      assertSpendNotFrozen(db, before);
+
       const after: Entry = { ...before, deletedAt: new Date().toISOString() };
       db.entries[index] = after;
       appendChange(db, {
@@ -254,6 +297,8 @@ export function registerEntries(app: Hono, context: DataContext): void {
       if (before.deletedAt === null) {
         throw new ApiError(409, `Entry ${id} is not deleted, so there is nothing to restore.`);
       }
+
+      assertSpendNotFrozen(db, before);
 
       const occupant = liveEntry(db, before.date);
       if (occupant) {
