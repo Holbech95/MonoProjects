@@ -21,19 +21,30 @@ default as-of (2026-12-05). Paging November → December → January showed 30,
 December left `/api/db` byte-identical, and the page logged no console
 errors._
 
-_Gate: `pnpm test` 79/79, both typechecks and `check:stories` pass, and
-`vp check` over all 246 tracked files reports 0 errors (one pre-existing
-`no-unused-vars` warning in `server/request.ts`, untouched). Repo-wide
-`pnpm check` still fails on two untracked scratch files another session wrote
-(`.scratch/tid/prototypes/*.html`, `.scratch/tid/signoff-grid-day-model.md`);
-they were left alone and are outside this ticket._
+_Gate: `pnpm test` 79/79, the three package typechecks and `check:stories`
+pass, `pnpm build` is 5/5, and `vp check` over all 246 tracked files reports
+0 errors (one pre-existing `no-unused-vars` warning in `server/request.ts`,
+untouched). Repo-wide `pnpm check` still fails on six untracked scratch files
+another session wrote (five `.scratch/tid/prototypes/*.html` plus
+`.scratch/tid/signoff-grid-day-model.md`); they were left alone and are outside
+this ticket._
 
 _Review: round 1 (Standards + Spec) found the whole-ISO-week claim still
 asserted in the README, spec §5/§8 and the `dayNormMinutes` fallback's
 rationale, and one-day bands reading `1 Nov – 1 Nov`. Round 2, over the fixes
 as their own diff, found the new rationale pointing at `WeekView`, which is a
-stub, and a formatting break in the spec table; both fixed, and the fallback's
-live path was driven (`/month/2025/11` renders 30 days through it)._
+stub, and a formatting break in the spec table; both fixed. Round 3 found the
+delivery note claiming a fallback probe at `/month/2025/11`, which is after
+the fixture's only norm rule (effective 2025-01-01) and so never reaches the
+`catch`; the path was then driven for real — `/month/2024/12` rendered 31 day
+rows with interior bands at `Normtid 37:00`, a norm only the `catch` can
+produce._
+
+_Storybook: no `packages/ui` export changed — `MonthGrid` and `DayRow` are
+app-local by the split test — so no story was due, and `check:stories` covers
+the package. The Storybook skills (`/component-docs`, `/write-stories`,
+`/ui-review`) are not installed in this workspace; the `/ui-review` pointer
+went to the user._
 
 _Source: `.scratch/tid/notes/2026-12-04-first-use.md` §1._
 

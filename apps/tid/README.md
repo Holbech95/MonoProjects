@@ -77,11 +77,10 @@ office counts once and a bike counts as not driven.
 
 `/month/:year/:month` renders the viewed month: one row per day from the 1st
 to the last, a subtotal row after each week's last day in it, weekends and
-holidays thin until they carry time, and two
-segments per day when a day was spent in two places. Every edit is written per
-day: 400 ms after you stop typing, one `PATCH /api/entries/:date` (or a `POST`
-when the day is new), optimistic in the table and rolled back if the server
-refuses.
+holidays thin until they carry time, and two segments per day when a day was
+spent in two places. Every edit is written per day: 400 ms after you stop
+typing, one `PATCH /api/entries/:date` (or a `POST` when the day is new),
+optimistic in the table and rolled back if the server refuses.
 
 | Keys                   | What it does                                           |
 | ---------------------- | ------------------------------------------------------ |
