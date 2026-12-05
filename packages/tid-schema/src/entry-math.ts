@@ -112,10 +112,9 @@ export function dayNormMinutes(settings: Settings, date: ISODate, holidays: Holi
 
   const weekday = weekdayOf(date);
 
-  // A date older than every rule (the week view still renders whole ISO weeks,
-  // and stored entries can predate the earliest schedule) falls back to that
-  // earliest schedule rather than throwing inside a render and blanking the
-  // screen.
+  // A date older than every rule (month paging has no lower clamp, and a stored
+  // entry can predate the earliest schedule) falls back to that earliest
+  // schedule rather than throwing inside a render and blanking the screen.
   let rule;
   try {
     rule = ruleAt(settings.norms, date);
