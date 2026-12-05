@@ -30,16 +30,12 @@ session wrote (five `.scratch/tid/prototypes/*.html` plus
 `.scratch/tid/signoff-grid-day-model.md`); they were left alone and are outside
 this ticket._
 
-_Review: round 1 (Standards + Spec) found the whole-ISO-week claim still
-asserted in the README, spec §5/§8 and the `dayNormMinutes` fallback's
-rationale, and one-day bands reading `1 Nov – 1 Nov`. Round 2, over the fixes
-as their own diff, found the new rationale pointing at `WeekView`, which is a
-stub, and a formatting break in the spec table; both fixed. Round 3 found the
-delivery note claiming a fallback probe at `/month/2025/11`, which is after
-the fixture's only norm rule (effective 2025-01-01) and so never reaches the
-`catch`. The path was then driven for real: `/month/2024/12` rendered 31 day
-rows with weekday norms although `ruleAt` throws for every date in it, so the
-render can only come through the `catch`._
+_Review: three two-axis rounds and a fix-diff pass. Applied: the whole-ISO-week
+claim in the README, spec §5/§8 and the fallback's rationale; one-day bands
+naming the day twice; a rationale that pointed at `WeekView`, a stub; a probe
+claim naming a month after the fixture's only rule; and the gate counts. The
+fallback was then driven at `/month/2024/12`, where `ruleAt` throws for every
+date, so the render can only come through the `catch`._
 
 _Storybook: no `packages/ui` export changed — `MonthGrid` and `DayRow` are
 app-local by the split test — so no story was due, and `check:stories` covers
