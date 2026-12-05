@@ -2,10 +2,10 @@
 
 Status: open
 Type: task
-Blocked by: 07, 08
+Blocked by: none
 
-_Both blockers change the rows this ticket styles: 07 the days on screen, 08 the
-column order._
+_Its blockers are delivered: 07 changed the days on screen, 08 the column
+order. 08's delivery note sits in `issues/done/08-type-before-times.md`._
 
 _Source: `.scratch/tid/notes/2026-12-04-first-use.md` §4–§8._
 
