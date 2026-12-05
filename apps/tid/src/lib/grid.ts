@@ -23,6 +23,8 @@ import {
   type WorkSegment,
 } from "@monoprojects/tid-schema";
 
+import type { MessageKey } from "../i18n";
+
 /**
  * The grid's cell model: everything the month table does to one day's entry.
  *
@@ -48,16 +50,15 @@ export interface GridContext {
 }
 
 /**
- * The table's editable columns, keyed by their DOM column for keyboard
- * navigation. `Date` (0) and `Week` (1) are read-only, and an absence row puts
- * its fraction and reason where a work row keeps its start and end.
+ * The table's editable columns. `Date` and `Week` are read-only, and an absence
+ * row puts its fraction and reason where a work row keeps its start and end.
  */
 export type GridColumn =
+  | "type"
   | "start"
   | "end"
   | "break"
   | "hours"
-  | "type"
   | "project"
   | "task"
   | "office"
@@ -66,29 +67,62 @@ export type GridColumn =
   | "fraction"
   | "reason";
 
-const WORK_COLUMNS: Record<number, GridColumn> = {
-  2: "start",
-  3: "end",
-  4: "break",
-  5: "hours",
-  6: "type",
-  7: "project",
-  8: "task",
-  9: "office",
-  10: "transport",
-  11: "note",
-};
+export type GridHeaderColumn = "date" | "week" | GridColumn;
 
-const ABSENCE_COLUMNS: Record<number, GridColumn> = {
-  2: "fraction",
-  3: "reason",
-  6: "type",
-  11: "note",
+export interface GridHeaderCell {
+  column: GridHeaderColumn;
+  label: MessageKey;
+  numeric?: boolean;
+}
+
+/**
+ * One row's columns in the order they render — the header, the cells and the
+ * keyboard navigation all read this list, so they cannot drift apart.
+ *
+ * `Type` comes before the times because it decides what the rest of the row
+ * means: switching it re-shapes only the cells to its right.
+ */
+export const GRID_HEADER: readonly GridHeaderCell[] = [
+  { column: "date", label: "grid.date" },
+  { column: "week", label: "grid.week", numeric: true },
+  { column: "type", label: "grid.chipType" },
+  { column: "start", label: "grid.start" },
+  { column: "end", label: "grid.end" },
+  { column: "break", label: "grid.break" },
+  { column: "hours", label: "grid.hours", numeric: true },
+  { column: "project", label: "grid.project" },
+  { column: "task", label: "grid.task" },
+  { column: "office", label: "grid.location" },
+  { column: "transport", label: "grid.transport" },
+  { column: "note", label: "grid.note" },
+];
+
+/** The header's columns per data column; a cell and its header share an index. */
+export const GRID_COLUMN = Object.fromEntries(
+  GRID_HEADER.map((cell, index) => [cell.column, index]),
+) as Record<GridHeaderColumn, number>;
+
+/** Data columns, excluding the unlabelled actions column. */
+export const GRID_COLUMN_COUNT = GRID_HEADER.length;
+
+/**
+ * An absence row keeps the work row's slots: the type sits in the Type column,
+ * the fraction where Start is, the reason across End and Break.
+ */
+const ABSENCE_COLUMNS: Partial<Record<number, GridColumn>> = {
+  [GRID_COLUMN.type]: "type",
+  [GRID_COLUMN.start]: "fraction",
+  [GRID_COLUMN.end]: "reason",
+  [GRID_COLUMN.note]: "note",
 };
 
 export function cellColumn(index: number, kind: "work" | "absence" | null): GridColumn | null {
   if (kind === "absence") return ABSENCE_COLUMNS[index] ?? null;
-  return WORK_COLUMNS[index] ?? null;
+
+  const cell = GRID_HEADER[index];
+  if (cell === undefined || cell.column === "date" || cell.column === "week") return null;
+
+  return cell.column;
 }
 
 /** The settings' defaults, falling back to the first active row of each kind. */

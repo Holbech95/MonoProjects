@@ -19,6 +19,8 @@ import { breakRuleOn } from "../../lib/calc";
 import {
   blankWorkEntry,
   cellColumn,
+  GRID_COLUMN_COUNT,
+  GRID_HEADER,
   gridDefaults,
   readCell,
   withBreakResolved,
@@ -156,6 +158,11 @@ const rendered = computed<RenderedDay[]>(() => {
 
 const rowOf = computed(() => new Map(rendered.value.map((day) => [day.date, day.mainRow])));
 
+/** The summary band: label over Date+Wk, three figures, filler to the actions column. */
+const SUMMARY_LABEL_SPAN = 2;
+const SUMMARY_FIGURE_SPAN = 2;
+const SUMMARY_FILLER_SPAN = GRID_COLUMN_COUNT + 1 - SUMMARY_LABEL_SPAN - 3 * SUMMARY_FIGURE_SPAN;
+
 function rangeLabel(range: ISODate[]): string {
   // A month that starts on a Sunday (or ends on a Monday) has a one-day edge
   // band; naming the same day twice reads like a bug.
@@ -284,6 +291,19 @@ function onFocusIn(event: FocusEvent): void {
     return;
   }
 
+  // Focus inside the range keeps it: closing a Select puts focus back on its
+  // trigger, and that focusin used to collapse the range the user had just
+  // drawn — leaving Ctrl+Enter a single row to fill.
+  const active = selection.value;
+  if (
+    active !== null &&
+    active.column === column &&
+    row >= Math.min(active.row, active.to) &&
+    row <= Math.max(active.row, active.to)
+  ) {
+    return;
+  }
+
   selection.value = { row, column, to: row };
 }
 
@@ -316,22 +336,9 @@ function onKeydown(event: KeyboardEvent): void {
 
   const row = Number(cell.dataset.r);
   const column = Number(cell.dataset.c);
-  const mod = event.ctrlKey || event.metaKey;
-
-  if (mod && event.key === "Enter") {
-    event.preventDefault();
-    fillSelection();
-    return;
-  }
-
-  if (mod && event.key.toLowerCase() === "d") {
-    event.preventDefault();
-    copyPrevious();
-    return;
-  }
 
   // A select trigger or icon button owns its own Enter/Space/arrows.
-  if (event.target instanceof HTMLElement && event.target.closest("button") && !mod) return;
+  if (event.target instanceof HTMLElement && event.target.closest("button")) return;
 
   if (event.key === "Enter") {
     event.preventDefault();
@@ -358,6 +365,29 @@ function onKeydown(event: KeyboardEvent): void {
 
     event.preventDefault();
     moveColumns(row, event.key === "ArrowRight" ? 1 : -1);
+  }
+}
+
+/**
+ * The two grid-wide shortcuts, taken on the way down. A Select trigger opens
+ * its menu on Enter, so the trigger must not see Ctrl+Enter before the grid
+ * does: filling a range of Type cells is the grid's key, not the control's.
+ */
+function onShortcut(event: KeyboardEvent): void {
+  const mod = event.ctrlKey || event.metaKey;
+  if (!mod) return;
+
+  if (event.key === "Enter") {
+    event.preventDefault();
+    event.stopPropagation();
+    fillSelection();
+    return;
+  }
+
+  if (event.key.toLowerCase() === "d") {
+    event.preventDefault();
+    event.stopPropagation();
+    copyPrevious();
   }
 }
 
@@ -449,22 +479,18 @@ watch(
 </script>
 
 <template>
-  <div ref="gridEl" data-grid class="flex flex-col gap-1">
+  <div ref="gridEl" data-grid class="flex flex-col gap-1" @keydown.capture="onShortcut">
     <Table>
       <thead>
         <tr>
-          <TableHeader dense>{{ t("grid.date") }}</TableHeader>
-          <TableHeader dense numeric>{{ t("grid.week") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.start") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.end") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.break") }}</TableHeader>
-          <TableHeader dense numeric>{{ t("grid.hours") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.chipType") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.project") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.task") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.location") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.transport") }}</TableHeader>
-          <TableHeader dense>{{ t("grid.note") }}</TableHeader>
+          <TableHeader
+            v-for="cell in GRID_HEADER"
+            :key="cell.column"
+            dense
+            :numeric="cell.numeric ?? false"
+          >
+            {{ t(cell.label) }}
+          </TableHeader>
           <TableHeader dense><span class="sr-only">{{ t("common.actions") }}</span></TableHeader>
         </tr>
       </thead>
@@ -482,7 +508,7 @@ watch(
                 <TableCell dense numeric>
                   <span class="text-xs">{{ week.week }}</span>
                 </TableCell>
-                <TableCell dense :colspan="10">
+                <TableCell dense :colspan="GRID_COLUMN_COUNT - 2">
                   <span class="text-xs">{{
                     holidayOf(date) ? t("grid.holiday") : t("grid.weekend")
                   }}</span>
@@ -518,7 +544,7 @@ watch(
           </template>
 
           <TableRow variant="summary">
-            <TableCell dense :colspan="2">
+            <TableCell dense :colspan="SUMMARY_LABEL_SPAN">
               <button
                 type="button"
                 class="inline-flex items-center gap-1 rounded-[var(--ui-radius)] text-left text-xs font-semibold uppercase tracking-wide hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)]"
@@ -529,15 +555,15 @@ watch(
                 {{ t("grid.weekLabel", { week: week.week, range: week.label }) }}
               </button>
             </TableCell>
-            <TableCell dense :colspan="2" numeric>{{
+            <TableCell dense :colspan="SUMMARY_FIGURE_SPAN" numeric>{{
               t("grid.weekWorked", { value: formatMinutes(week.totals.worked) })
             }}</TableCell>
-            <TableCell dense :colspan="2" numeric>{{
+            <TableCell dense :colspan="SUMMARY_FIGURE_SPAN" numeric>{{
               t("grid.weekNorm", { value: formatMinutes(week.totals.norm) })
             }}</TableCell>
             <TableCell
               dense
-              :colspan="2"
+              :colspan="SUMMARY_FIGURE_SPAN"
               numeric
               :class="
                 week.totals.balance < 0
@@ -553,7 +579,7 @@ watch(
                 })
               }}
             </TableCell>
-            <TableCell dense :colspan="5"></TableCell>
+            <TableCell dense :colspan="SUMMARY_FILLER_SPAN"></TableCell>
           </TableRow>
         </template>
       </tbody>

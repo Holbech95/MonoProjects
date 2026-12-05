@@ -30,6 +30,7 @@ import { computed, reactive, ref } from "vue";
 import {
   addSegment,
   dayWorked,
+  GRID_COLUMN,
   type GridColumn,
   type GridDefaults,
   removeSegment,
@@ -344,7 +345,26 @@ async function createProject(): Promise<void> {
     </TableCell>
 
     <template v-if="absence">
-      <TableCell :data-r="mainRow" :data-c="2" dense :class="cellClass(mainRow, 2)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.type"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.type)"
+      >
+        <Select
+          dense
+          :options="typeOptions"
+          :model-value="absence.kind"
+          :aria-label="t('grid.typeAria', { date })"
+          @update:model-value="setType"
+        />
+      </TableCell>
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.start"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.start)"
+      >
         <Select
           dense
           :options="FRACTION_OPTIONS"
@@ -353,7 +373,13 @@ async function createProject(): Promise<void> {
           @update:model-value="setting('fraction', Number($event))"
         />
       </TableCell>
-      <TableCell :data-r="mainRow" :data-c="3" dense :colspan="2" :class="cellClass(mainRow, 3)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.end"
+        dense
+        :colspan="2"
+        :class="cellClass(mainRow, GRID_COLUMN.end)"
+      >
         <TextInput
           dense
           :placeholder="t('common.reason')"
@@ -369,20 +395,16 @@ async function createProject(): Promise<void> {
       >
         <span class="tabular-nums">{{ formatMinutes(absenceCreditMinutes(absence, norm)) }}</span>
       </TableCell>
-      <TableCell :data-r="mainRow" :data-c="6" dense :class="cellClass(mainRow, 6)">
-        <Select
-          dense
-          :options="typeOptions"
-          :model-value="absence.kind"
-          :aria-label="t('grid.typeAria', { date })"
-          @update:model-value="setType"
-        />
-      </TableCell>
       <TableCell dense></TableCell>
       <TableCell dense></TableCell>
       <TableCell dense></TableCell>
       <TableCell dense></TableCell>
-      <TableCell :data-r="mainRow" :data-c="11" dense :class="cellClass(mainRow, 11)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.note"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.note)"
+      >
         <TextInput
           dense
           :placeholder="t('common.note')"
@@ -394,7 +416,28 @@ async function createProject(): Promise<void> {
     </template>
 
     <template v-else>
-      <TableCell :data-r="mainRow" :data-c="2" dense :class="cellClass(mainRow, 2)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.type"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.type)"
+      >
+        <Select
+          dense
+          :options="typeOptions"
+          :model-value="work ? 'work' : ''"
+          :placeholder="t('common.empty')"
+          :aria-label="t('grid.typeAria', { date })"
+          @update:model-value="setType"
+        />
+      </TableCell>
+
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.start"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.start)"
+      >
         <TimeInput
           dense
           :model-value="mainStart"
@@ -403,7 +446,12 @@ async function createProject(): Promise<void> {
         />
       </TableCell>
 
-      <TableCell :data-r="mainRow" :data-c="3" dense :class="cellClass(mainRow, 3)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.end"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.end)"
+      >
         <TimeInput
           dense
           :model-value="mainEnd"
@@ -412,7 +460,12 @@ async function createProject(): Promise<void> {
         />
       </TableCell>
 
-      <TableCell :data-r="mainRow" :data-c="4" dense :class="cellClass(mainRow, 4)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.break"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.break)"
+      >
         <div class="flex items-center gap-1">
           <Checkbox
             :model-value="breakTaken"
@@ -433,7 +486,12 @@ async function createProject(): Promise<void> {
         </div>
       </TableCell>
 
-      <TableCell :data-r="mainRow" :data-c="5" dense :class="cellClass(mainRow, 5)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.hours"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.hours)"
+      >
         <div class="flex items-center gap-1">
           <div class="w-20">
             <DurationInput
@@ -469,18 +527,12 @@ async function createProject(): Promise<void> {
         </div>
       </TableCell>
 
-      <TableCell :data-r="mainRow" :data-c="6" dense :class="cellClass(mainRow, 6)">
-        <Select
-          dense
-          :options="typeOptions"
-          :model-value="work ? 'work' : ''"
-          :placeholder="t('common.empty')"
-          :aria-label="t('grid.typeAria', { date })"
-          @update:model-value="setType"
-        />
-      </TableCell>
-
-      <TableCell :data-r="mainRow" :data-c="7" dense :class="cellClass(mainRow, 7)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.project"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.project)"
+      >
         <div class="flex items-center gap-1">
           <Select
             dense
@@ -501,7 +553,12 @@ async function createProject(): Promise<void> {
         </div>
       </TableCell>
 
-      <TableCell :data-r="mainRow" :data-c="8" dense :class="cellClass(mainRow, 8)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.task"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.task)"
+      >
         <div class="flex items-center gap-1">
           <Select
             dense
@@ -520,7 +577,12 @@ async function createProject(): Promise<void> {
         </div>
       </TableCell>
 
-      <TableCell :data-r="mainRow" :data-c="9" dense :class="cellClass(mainRow, 9)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.office"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.office)"
+      >
         <div class="flex items-center gap-1">
           <Select
             dense
@@ -539,7 +601,12 @@ async function createProject(): Promise<void> {
         </div>
       </TableCell>
 
-      <TableCell :data-r="mainRow" :data-c="10" dense :class="cellClass(mainRow, 10)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.transport"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.transport)"
+      >
         <TravelCell
           :segment="work?.segments[0] ?? null"
           :offices="offices"
@@ -549,7 +616,12 @@ async function createProject(): Promise<void> {
         />
       </TableCell>
 
-      <TableCell :data-r="mainRow" :data-c="11" dense :class="cellClass(mainRow, 11)">
+      <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.note"
+        dense
+        :class="cellClass(mainRow, GRID_COLUMN.note)"
+      >
         <TextInput
           dense
           :placeholder="t('common.note')"
@@ -600,8 +672,9 @@ async function createProject(): Promise<void> {
         <span class="text-xs">↳ {{ index + 1 }}</span>
       </TableCell>
       <TableCell dense></TableCell>
+      <TableCell dense></TableCell>
 
-      <TableCell :data-r="mainRow + 1 + index" :data-c="2" dense>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="GRID_COLUMN.start" dense>
         <TimeInput
           dense
           :model-value="segment.start"
@@ -609,7 +682,7 @@ async function createProject(): Promise<void> {
           @update:model-value="setCell(index, 'start', $event)"
         />
       </TableCell>
-      <TableCell :data-r="mainRow + 1 + index" :data-c="3" dense>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="GRID_COLUMN.end" dense>
         <TimeInput
           dense
           :model-value="segment.end"
@@ -618,7 +691,7 @@ async function createProject(): Promise<void> {
         />
       </TableCell>
       <TableCell dense></TableCell>
-      <TableCell :data-r="mainRow + 1 + index" :data-c="5" dense>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="GRID_COLUMN.hours" dense>
         <DurationInput
           dense
           :model-value="segment.minutes ?? segmentWorked(work, index)"
@@ -627,9 +700,8 @@ async function createProject(): Promise<void> {
           @update:model-value="setSegmentHours(index, $event)"
         />
       </TableCell>
-      <TableCell dense></TableCell>
 
-      <TableCell :data-r="mainRow + 1 + index" :data-c="7" dense>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="GRID_COLUMN.project" dense>
         <Select
           dense
           :options="projectOptions"
@@ -638,7 +710,7 @@ async function createProject(): Promise<void> {
           @update:model-value="setCell(index, 'project', $event)"
         />
       </TableCell>
-      <TableCell :data-r="mainRow + 1 + index" :data-c="8" dense>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="GRID_COLUMN.task" dense>
         <Select
           dense
           :options="taskOptions"
@@ -647,7 +719,7 @@ async function createProject(): Promise<void> {
           @update:model-value="setCell(index, 'task', $event === TASK_NONE ? null : $event)"
         />
       </TableCell>
-      <TableCell :data-r="mainRow + 1 + index" :data-c="9" dense>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="GRID_COLUMN.office" dense>
         <Select
           dense
           :options="officeOptions"
@@ -656,7 +728,7 @@ async function createProject(): Promise<void> {
           @update:model-value="setCell(index, 'office', $event)"
         />
       </TableCell>
-      <TableCell :data-r="mainRow + 1 + index" :data-c="10" dense>
+      <TableCell :data-r="mainRow + 1 + index" :data-c="GRID_COLUMN.transport" dense>
         <TravelCell
           :segment="segment"
           :offices="offices"
