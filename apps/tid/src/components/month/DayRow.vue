@@ -390,8 +390,6 @@ async function createProject(): Promise<void> {
         />
       </TableCell>
       <TableCell
-        :data-r="mainRow"
-        :data-c="GRID_COLUMN.hours"
         dense
         numeric
         :title="t('grid.absenceTitle', { kind: tKind(absence.kind), fraction: absence.fraction })"

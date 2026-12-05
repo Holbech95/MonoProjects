@@ -354,9 +354,9 @@ export function writeCell(
   const current = entry ?? blankWorkEntry(context);
 
   if (column === "type") {
-    // `null` is "no entry on that date", not a type. A fill anchored on an
-    // empty day has nothing to spread, and a row whose kind is null is one the
-    // server refuses.
+    // `null` is "no entry on that date", not a type: there is nothing to set,
+    // and a row whose kind is null is one the server refuses. A caller with no
+    // row at all gets the blank day it would have written, never a null kind.
     if (typeof value !== "string" || value === "") return current;
 
     return withKind(current, value as AbsenceKind | "work", context);

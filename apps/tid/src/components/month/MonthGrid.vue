@@ -411,13 +411,13 @@ function fillSelection(): void {
   const column = cellColumn(anchor.column, kindOf(source.date));
   if (!column) return;
 
-  const value = readCell(props.session.entryFor(source.date), source.segment, column) as
-    | string
-    | number
-    | null;
-  // An empty day has no value to spread: writing it would make every selected
-  // day a blank entry, and a null kind is a row the server refuses.
-  if (value === null) return;
+  // An empty day has nothing to spread — only an empty *value* is not the same
+  // thing: "no task" and a duration-only Start read as null too, and filling
+  // null down a range is how those cells are cleared.
+  const entry = props.session.entryFor(source.date);
+  if (entry === null) return;
+
+  const value = readCell(entry, source.segment, column) as string | number | null;
 
   const working = new Map<ISODate, EntryInput | null>();
 
