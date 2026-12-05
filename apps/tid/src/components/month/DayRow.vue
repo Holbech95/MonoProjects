@@ -27,11 +27,11 @@ import {
 } from "@monoprojects/ui";
 import { computed, reactive, ref } from "vue";
 
+import { absenceKinds, t, tKind } from "../../i18n";
+import { formatDay } from "../../lib/format";
 import {
-  ABSENCE_COLUMN,
   addSegment,
   dayWorked,
-  GRID_COLUMN,
   type GridColumn,
   type GridDefaults,
   removeSegment,
@@ -40,9 +40,8 @@ import {
   withKm,
   writeCell,
 } from "../../lib/grid";
-import { absenceKinds, t, tKind } from "../../i18n";
-import { formatDay } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
+import { ABSENCE_COLUMN, GRID_COLUMN } from "./columns";
 import TravelCell from "./TravelCell.vue";
 
 const props = defineProps<{

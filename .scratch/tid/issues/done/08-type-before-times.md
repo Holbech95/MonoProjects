@@ -4,11 +4,12 @@ Status: done
 Type: task
 Blocked by: none
 
-_Delivered in `c1558b1` (Type third, one ordered `GRID_HEADER` behind header,
-cells and keyboard map), with review fixes in `dfb616b`, `06cc4e9` and
-`35b77b8`. Acceptance ran against the mock fixture (`apps/tid/data-mock`, never
-`data/`) through a dev server on 4318 — the systemd service on 4317 was left
-untouched — and the fixture was reset before and after; its writes were Type
+_Delivered in `c1558b1` (Type third, one ordered `GRID_HEADER` — now in
+`components/month/columns.ts` — behind header, cells and keyboard map), with
+review fixes in `dfb616b`, `06cc4e9` and `35b77b8`. Acceptance ran against the
+mock fixture (`apps/tid/data-mock`, never `data/`) through a dev server on 4318 —
+the systemd service on 4317 was left untouched — and the fixture was reset
+before and after; its writes were Type
 changes, fills, a task cleared to "No task", one reason/note edit and a Ctrl+D,
 all undone or re-seeded._
 
@@ -63,10 +64,11 @@ stands; if the rebuild is signed off, these commits go with it._
 
 _Storybook: no `packages/ui` export changed — `MonthGrid` and `DayRow` are
 app-local by the split test — so no story was due, and `check:stories` (20/20)
-runs inside the gate. The Storybook skills (`/component-docs`, `/write-stories`,
-`/ui-review`) are not installed in this workspace
-(`pnpm --filter @monoprojects/ui exec storybook automigrate skills` installs
-them). Use the /ui-review skill to see the changed components in Storybook._
+runs inside the gate. The Storybook skills were absent at delivery (install:
+`pnpm --filter @monoprojects/ui exec storybook automigrate skills`) and have
+since been installed under `.agents/skills/`, read by file rather than as a `/`
+command — see `AGENTS.md`. Use the /ui-review skill to see the changed
+components in Storybook._
 
 _Source: `.scratch/tid/notes/2026-12-04-first-use.md` §2._
 

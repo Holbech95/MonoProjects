@@ -15,21 +15,18 @@ import { IconButton, Table, TableCell, TableHeader, TableRow } from "@monoprojec
 import { computed, ref, watch } from "vue";
 
 import type { DaySession } from "../../composables/useDaySession";
+import { t } from "../../i18n";
 import { breakRuleOn } from "../../lib/calc";
+import { formatDay, formatShortDay } from "../../lib/format";
 import {
   blankWorkEntry,
-  cellColumn,
-  GRID_COLUMN_COUNT,
-  GRID_HEADER,
-  GRID_READONLY_COUNT,
   gridDefaults,
   readCell,
   withBreakResolved,
   writeCell,
 } from "../../lib/grid";
-import { t } from "../../i18n";
-import { formatDay, formatShortDay } from "../../lib/format";
 import { useDatabaseStore } from "../../stores/db";
+import { cellColumn, GRID_COLUMN_COUNT, GRID_HEADER, GRID_READONLY_COUNT } from "./columns";
 import DayHistory from "./DayHistory.vue";
 import DayRow from "./DayRow.vue";
 
@@ -282,6 +279,11 @@ function caretAtEdge(target: EventTarget | null, key: string): boolean {
     : start === target.value.length && end === target.value.length;
 }
 
+/** A selection's rows, whichever end of it was clicked first. */
+function bounds(range: { row: number; to: number }): { from: number; to: number } {
+  return { from: Math.min(range.row, range.to), to: Math.max(range.row, range.to) };
+}
+
 function onFocusIn(event: FocusEvent): void {
   const cell = cellAt(event.target);
   if (!cell) return;
@@ -298,13 +300,9 @@ function onFocusIn(event: FocusEvent): void {
   // trigger, and that focusin used to collapse the range the user had just
   // drawn — leaving Ctrl+Enter a single row to fill.
   const active = selection.value;
-  if (
-    active !== null &&
-    active.column === column &&
-    row >= Math.min(active.row, active.to) &&
-    row <= Math.max(active.row, active.to)
-  ) {
-    return;
+  if (active !== null && active.column === column) {
+    const { from, to } = bounds(active);
+    if (row >= from && row <= to) return;
   }
 
   selection.value = { row, column, to: row };
@@ -404,8 +402,7 @@ function fillSelection(): void {
   const anchor = selection.value;
   if (!anchor) return;
 
-  const from = Math.min(anchor.row, anchor.to);
-  const to = Math.max(anchor.row, anchor.to);
+  const { from, to } = bounds(anchor);
   if (from === to) return;
 
   const source = rowPlan.value.get(anchor.row);
@@ -508,12 +505,7 @@ watch(
     <Table>
       <thead>
         <tr>
-          <TableHeader
-            v-for="cell in GRID_HEADER"
-            :key="cell.column"
-            dense
-            :numeric="cell.numeric ?? false"
-          >
+          <TableHeader v-for="cell in GRID_HEADER" :key="cell.column" dense :numeric="cell.numeric">
             {{ t(cell.label) }}
           </TableHeader>
           <TableHeader dense><span class="sr-only">{{ t("common.actions") }}</span></TableHeader>
