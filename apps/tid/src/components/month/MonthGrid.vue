@@ -2,13 +2,12 @@
 import {
   dayNormMinutes,
   dayTotals,
-  eachDate,
   type EntryInput,
   formatMinutes,
   isoWeek,
   isWeekend,
   type ISODate,
-  monthBounds,
+  monthDates,
   sumTotals,
   toISODate,
 } from "@monoprojects/tid-schema";
@@ -39,10 +38,7 @@ const props = defineProps<{
 
 const store = useDatabaseStore();
 
-const days = computed(() => {
-  const { first, last } = monthBounds(props.year, props.month);
-  return eachDate(first, last);
-});
+const days = computed(() => monthDates(props.year, props.month));
 
 const settings = computed(() => store.database!.settings);
 const holidays = computed(() => store.database!.holidays);

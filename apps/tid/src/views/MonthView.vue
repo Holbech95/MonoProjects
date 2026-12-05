@@ -2,11 +2,10 @@
 import {
   type ClockTime,
   dayNormMinutes,
-  eachDate,
   type EntryInput,
   formatMinutes,
   isWeekend,
-  monthBounds,
+  monthDates,
   resolveBreakMinutes,
   spanMinutes,
 } from "@monoprojects/tid-schema";
@@ -104,11 +103,10 @@ function fillWeekdays(): void {
     return;
   }
 
-  const { first, last } = monthBounds(year.value, month.value);
   const changes = new Map<string, EntryInput>();
   let kept = 0;
 
-  for (const date of eachDate(first, last)) {
+  for (const date of monthDates(year.value, month.value)) {
     if (isWeekend(date)) continue;
     if (dayNormMinutes(database.settings, date, database.holidays) === 0) continue;
 

@@ -102,3 +102,13 @@ export function monthBounds(year: number, month: number): { first: ISODate; last
 
   return { first, last };
 }
+
+/**
+ * Every date in a month, the 1st through its last day — the grid's rows, the
+ * days "fill weekdays" walks, and a month's trip list.
+ */
+export function monthDates(year: number, month: number): ISODate[] {
+  const { first, last } = monthBounds(year, month);
+
+  return eachDate(first, last);
+}

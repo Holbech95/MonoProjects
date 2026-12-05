@@ -37,6 +37,7 @@ export {
   isWeekend,
   isoWeek,
   monthBounds,
+  monthDates,
   parseISODate,
   startOfISOWeek,
   toISODate,

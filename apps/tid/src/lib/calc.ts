@@ -10,6 +10,7 @@ import {
   type ISODate,
   type Minutes,
   monthBounds,
+  monthDates,
   ruleAt,
   type Settings,
   sortByEffectiveFrom,
@@ -216,7 +217,7 @@ export function monthSummary(
     month,
     first,
     last,
-    days: eachDate(first, last).map((date) => daySummary(db, date, today)),
+    days: monthDates(year, month).map((date) => daySummary(db, date, today)),
     totals: rangeSummary(db, first, last, today),
   };
 }
@@ -660,10 +661,9 @@ export function tripOn(db: Database, date: ISODate): TripDay | null {
 
 /** Every trip in a month, one entry per date — a day split in two is still one. */
 export function tripsForMonth(db: Database, year: number, month: number): TripDay[] {
-  const { first, last } = monthBounds(year, month);
   const trips: TripDay[] = [];
 
-  for (const date of eachDate(first, last)) {
+  for (const date of monthDates(year, month)) {
     const trip = tripOn(db, date);
     if (trip !== null) trips.push(trip);
   }

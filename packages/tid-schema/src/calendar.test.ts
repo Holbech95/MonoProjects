@@ -6,6 +6,7 @@ import {
   isoWeek,
   isISODate,
   monthBounds,
+  monthDates,
   parseISODate,
   startOfISOWeek,
   weekdayOf,
@@ -85,9 +86,22 @@ describe("monthBounds", () => {
   it("ends a 30-day month on the 30th", () => {
     expect(monthBounds(2026, 9)).toEqual({ first: "2026-09-01", last: "2026-09-30" });
   });
+});
 
-  it("opens December on the 1st and closes it on the 31st", () => {
-    expect(monthBounds(2026, 12)).toEqual({ first: "2026-12-01", last: "2026-12-31" });
+describe("monthDates", () => {
+  it("walks December from the 1st to the 31st", () => {
+    const dates = monthDates(2026, 12);
+
+    expect(dates).toHaveLength(31);
+    expect(dates[0]).toBe("2026-12-01");
+    expect(dates.at(-1)).toBe("2026-12-31");
+  });
+
+  it("carries the leap day of a February", () => {
+    const dates = monthDates(2028, 2);
+
+    expect(dates).toHaveLength(29);
+    expect(dates.at(-1)).toBe("2028-02-29");
   });
 });
 
