@@ -1,8 +1,39 @@
 # 07 — The month grid shows only the viewed month's days
 
-Status: open
+Status: done
 Type: task
 Blocked by: none
+
+_Delivered in `84af3bc` (range swap, dead prop and computed gone), with review
+fixes in `925c8b9` and `e49f26b`. Acceptance ran against the mock fixture
+(`apps/tid/data-mock/`, never `data/`) through a dev server on 4318; the
+fixture was only read — the Ctrl+D probe wrote nothing — and the real database
+was never opened._
+
+_December 2026 rendered 31 day rows, Tue 1 Dec – Thu 31 Dec, with no November
+or January rows. Its bands read `Week 49 · 1 Dec – 6 Dec` through
+`Week 53 · 28 Dec – 31 Dec`, and their totals summed to worked 104:30 · norm
+163:30 · balance −14:00 — the figures `sanity` prints for 2026-12 with its
+default as-of (2026-12-05). Paging November → December → January showed 30,
+31 and 31 day rows, each month's own days only, and leap February 2028 showed
+29 (1–29). A one-day edge band names its day once (`Week 44 · 1 Nov`,
+`Week 49 · 30 Nov`) after the first review round. Ctrl+D at row 0 of
+December left `/api/db` byte-identical, and the page logged no console
+errors._
+
+_Gate: `pnpm test` 79/79, both typechecks and `check:stories` pass, and
+`vp check` over all 246 tracked files reports 0 errors (one pre-existing
+`no-unused-vars` warning in `server/request.ts`, untouched). Repo-wide
+`pnpm check` still fails on two untracked scratch files another session wrote
+(`.scratch/tid/prototypes/*.html`, `.scratch/tid/signoff-grid-day-model.md`);
+they were left alone and are outside this ticket._
+
+_Review: round 1 (Standards + Spec) found the whole-ISO-week claim still
+asserted in the README, spec §5/§8 and the `dayNormMinutes` fallback's
+rationale, and one-day bands reading `1 Nov – 1 Nov`. Round 2, over the fixes
+as their own diff, found the new rationale pointing at `WeekView`, which is a
+stub, and a formatting break in the spec table; both fixed, and the fallback's
+live path was driven (`/month/2025/11` renders 30 days through it)._
 
 _Source: `.scratch/tid/notes/2026-12-04-first-use.md` §1._
 
