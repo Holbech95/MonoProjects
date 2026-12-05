@@ -6,7 +6,6 @@ import {
   isoWeek,
   isISODate,
   monthBounds,
-  monthGridRange,
   parseISODate,
   startOfISOWeek,
   weekdayOf,
@@ -86,15 +85,9 @@ describe("monthBounds", () => {
   it("ends a 30-day month on the 30th", () => {
     expect(monthBounds(2026, 9)).toEqual({ first: "2026-09-01", last: "2026-09-30" });
   });
-});
 
-describe("monthGridRange", () => {
-  it("renders whole ISO weeks around the month", () => {
-    expect(monthGridRange(2026, 9)).toEqual({ first: "2026-08-31", last: "2026-10-04" });
-  });
-
-  it("keeps a month that starts on a Monday flush", () => {
-    expect(monthGridRange(2026, 6)).toEqual({ first: "2026-06-01", last: "2026-07-05" });
+  it("opens December on the 1st and closes it on the 31st", () => {
+    expect(monthBounds(2026, 12)).toEqual({ first: "2026-12-01", last: "2026-12-31" });
   });
 });
 

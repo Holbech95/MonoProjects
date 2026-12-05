@@ -50,7 +50,6 @@ const props = defineProps<{
   breakRule: BreakRule;
   holidayName: string | null;
   today: ISODate;
-  inMonth: boolean;
   mainRow: number;
   expanded: boolean;
   defaults: GridDefaults;
@@ -329,7 +328,7 @@ async function createProject(): Promise<void> {
 </script>
 
 <template>
-  <TableRow :class="[inMonth ? '' : 'text-[var(--ui-muted)]', planned ? 'italic' : '']">
+  <TableRow :class="planned ? 'italic' : ''">
     <TableCell dense :class="cellClass(mainRow, 0)">
       <div class="flex items-center gap-1.5">
         <span class="whitespace-nowrap font-medium">{{ dayLabel }}</span>

@@ -102,17 +102,3 @@ export function monthBounds(year: number, month: number): { first: ISODate; last
 
   return { first, last };
 }
-
-/**
- * The dates the month grid renders: whole ISO weeks, from the Monday on or
- * before the 1st to the Sunday on or after the last. A week subtotal needs all
- * seven of its days to mean anything.
- */
-export function monthGridRange(year: number, month: number): { first: ISODate; last: ISODate } {
-  const { first, last } = monthBounds(year, month);
-
-  return {
-    first: startOfISOWeek(first),
-    last: addDays(startOfISOWeek(last), 6),
-  };
-}

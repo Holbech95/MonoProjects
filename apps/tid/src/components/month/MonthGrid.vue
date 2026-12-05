@@ -8,7 +8,7 @@ import {
   isoWeek,
   isWeekend,
   type ISODate,
-  monthGridRange,
+  monthBounds,
   sumTotals,
   toISODate,
 } from "@monoprojects/tid-schema";
@@ -40,7 +40,7 @@ const props = defineProps<{
 const store = useDatabaseStore();
 
 const days = computed(() => {
-  const { first, last } = monthGridRange(props.year, props.month);
+  const { first, last } = monthBounds(props.year, props.month);
   return eachDate(first, last);
 });
 
@@ -50,8 +50,6 @@ const holidayOf = (date: ISODate) => holidays.value.find((row) => row.date === d
 
 /** Today in local time — `toISOString` would call 00:30 in Jutland yesterday. */
 const today = toISODate(new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60_000));
-
-const monthPrefix = computed(() => `${props.year}-${String(props.month).padStart(2, "0")}`);
 
 const normFor = (date: ISODate) => dayNormMinutes(settings.value, date, holidays.value);
 
@@ -506,7 +504,6 @@ watch(
                 :break-rule="breakRuleFor(date)"
                 :holiday-name="holidayOf(date)?.name ?? null"
                 :today="today"
-                :in-month="date.startsWith(monthPrefix)"
                 :main-row="rowOf.get(date) ?? 0"
                 :expanded="expandedDays.has(date)"
                 :defaults="defaults"
