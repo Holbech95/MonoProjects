@@ -429,6 +429,11 @@ function fillSelection(): void {
       ? (working.get(plan.date) ?? null)
       : props.session.entryFor(plan.date);
 
+    // Clearing a null down the range only clears rows that have something to
+    // clear: `writeCell` would otherwise seed an empty day with a full
+    // 08:00–16:00 row, and "no task" would book eight hours.
+    if (current === null && value === null) continue;
+
     working.set(
       plan.date,
       writeCell(current, plan.segment, column, value, {
