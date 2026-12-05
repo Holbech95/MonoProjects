@@ -75,8 +75,9 @@ office counts once and a bike counts as not driven.
 
 ## The month grid
 
-`/month/:year/:month` renders whole ISO weeks: one row per day, a subtotal row
-after each Sunday, weekends and holidays thin until they carry time, and two
+`/month/:year/:month` renders the viewed month: one row per day from the 1st
+to the last, a subtotal row after each week's last day in it, weekends and
+holidays thin until they carry time, and two
 segments per day when a day was spent in two places. Every edit is written per
 day: 400 ms after you stop typing, one `PATCH /api/entries/:date` (or a `POST`
 when the day is new), optimistic in the table and rolled back if the server

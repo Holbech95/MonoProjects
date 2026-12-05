@@ -115,8 +115,8 @@ const weeks = computed(() => {
         const entry = props.session.entryFor(date);
 
         // Rule 5: a future date with nothing on it does not count towards the
-        // balance. Its norm is still what the week expects, so the Norm column
-        // keeps it — the same way a vacation day keeps its norm while
+        // balance. Its norm is still what the band's days expect, so the Norm
+        // column keeps it — the same way a vacation day keeps its norm while
         // contributing nothing to the balance.
         if (entry === null && date > today) {
           return { worked: 0, norm: normFor(date), balance: 0 };
@@ -161,6 +161,10 @@ const rendered = computed<RenderedDay[]>(() => {
 const rowOf = computed(() => new Map(rendered.value.map((day) => [day.date, day.mainRow])));
 
 function rangeLabel(range: ISODate[]): string {
+  // A month that starts on a Sunday (or ends on a Monday) has a one-day edge
+  // band; naming the same day twice reads like a bug.
+  if (range.length === 1) return formatShortDay(range[0]!);
+
   return `${formatShortDay(range[0]!)} – ${formatShortDay(range.at(-1)!)}`;
 }
 

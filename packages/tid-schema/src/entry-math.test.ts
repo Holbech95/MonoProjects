@@ -214,8 +214,8 @@ describe("dayNormMinutes", () => {
   });
 
   it("falls back to the earliest schedule for a date before every rule", () => {
-    // The grid renders whole ISO weeks, so January 2026 starts in December 2025,
-    // which predates the 2026-effective rule this database was created with.
+    // The week view renders whole ISO weeks, so January 2026 starts in December
+    // 2025, which predates the 2026-effective rule this database was created with.
     expect(dayNormMinutes(database.settings, "2025-12-29", [])).toBe(450);
   });
 });

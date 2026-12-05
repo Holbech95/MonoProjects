@@ -112,9 +112,10 @@ export function dayNormMinutes(settings: Settings, date: ISODate, holidays: Holi
 
   const weekday = weekdayOf(date);
 
-  // A date older than every rule (the grid renders whole ISO weeks, so January
-  // starts in December) falls back to the earliest schedule rather than
-  // throwing inside a render and blanking the month.
+  // A date older than every rule (the week view still renders whole ISO weeks,
+  // and stored entries can predate the earliest schedule) falls back to that
+  // earliest schedule rather than throwing inside a render and blanking the
+  // screen.
   let rule;
   try {
     rule = ruleAt(settings.norms, date);
