@@ -21,6 +21,7 @@ import {
   cellColumn,
   GRID_COLUMN_COUNT,
   GRID_HEADER,
+  GRID_READONLY_COUNT,
   gridDefaults,
   readCell,
   withBreakResolved,
@@ -159,9 +160,8 @@ const rendered = computed<RenderedDay[]>(() => {
 const rowOf = computed(() => new Map(rendered.value.map((day) => [day.date, day.mainRow])));
 
 /** The summary band: label over Date+Wk, three figures, filler to the actions column. */
-const SUMMARY_LABEL_SPAN = 2;
 const SUMMARY_FIGURE_SPAN = 2;
-const SUMMARY_FILLER_SPAN = GRID_COLUMN_COUNT + 1 - SUMMARY_LABEL_SPAN - 3 * SUMMARY_FIGURE_SPAN;
+const SUMMARY_FILLER_SPAN = GRID_COLUMN_COUNT + 1 - GRID_READONLY_COUNT - 3 * SUMMARY_FIGURE_SPAN;
 
 function rangeLabel(range: ISODate[]): string {
   // A month that starts on a Sunday (or ends on a Monday) has a one-day edge
@@ -377,6 +377,11 @@ function onShortcut(event: KeyboardEvent): void {
   const mod = event.ctrlKey || event.metaKey;
   if (!mod) return;
 
+  // The grid's keys are its cells' keys: the week toggle, the thin rows' `＋`
+  // and the history drawer live in this container too, and must not fill or
+  // copy the table behind them.
+  if (cellAt(event.target) === null) return;
+
   if (event.key === "Enter") {
     event.preventDefault();
     event.stopPropagation();
@@ -410,6 +415,10 @@ function fillSelection(): void {
     | string
     | number
     | null;
+  // An empty day has no value to spread: writing it would make every selected
+  // day a blank entry, and a null kind is a row the server refuses.
+  if (value === null) return;
+
   const working = new Map<ISODate, EntryInput | null>();
 
   for (let row = from; row <= to; row += 1) {
@@ -440,7 +449,15 @@ function copyPrevious(): void {
   const anchor = selection.value;
   if (!anchor) return;
 
-  const source = rowPlan.value.get(anchor.row);
+  // "This date" is the cell that has focus, not the range's anchor. A range is
+  // kept while focus moves inside it (see `onFocusIn`), so the anchor can be
+  // rows away from where the user is — and copying a whole day onto a date
+  // nobody is looking at is a silent wrong write.
+  const focused =
+    document.activeElement instanceof HTMLElement ? cellAt(document.activeElement) : null;
+  const row = focused ? Number(focused.dataset.r) : anchor.row;
+
+  const source = rowPlan.value.get(row);
   if (!source) return;
 
   const index = rendered.value.findIndex((day) => day.date === source.date);
@@ -508,7 +525,7 @@ watch(
                 <TableCell dense numeric>
                   <span class="text-xs">{{ week.week }}</span>
                 </TableCell>
-                <TableCell dense :colspan="GRID_COLUMN_COUNT - 2">
+                <TableCell dense :colspan="GRID_COLUMN_COUNT - GRID_READONLY_COUNT">
                   <span class="text-xs">{{
                     holidayOf(date) ? t("grid.holiday") : t("grid.weekend")
                   }}</span>
@@ -544,7 +561,7 @@ watch(
           </template>
 
           <TableRow variant="summary">
-            <TableCell dense :colspan="SUMMARY_LABEL_SPAN">
+            <TableCell dense :colspan="GRID_READONLY_COUNT">
               <button
                 type="button"
                 class="inline-flex items-center gap-1 rounded-[var(--ui-radius)] text-left text-xs font-semibold uppercase tracking-wide hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-accent)]"

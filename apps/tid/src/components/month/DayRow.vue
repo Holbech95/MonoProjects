@@ -28,6 +28,7 @@ import {
 import { computed, reactive, ref } from "vue";
 
 import {
+  ABSENCE_COLUMN,
   addSegment,
   dayWorked,
   GRID_COLUMN,
@@ -347,9 +348,9 @@ async function createProject(): Promise<void> {
     <template v-if="absence">
       <TableCell
         :data-r="mainRow"
-        :data-c="GRID_COLUMN.type"
+        :data-c="ABSENCE_COLUMN.type"
         dense
-        :class="cellClass(mainRow, GRID_COLUMN.type)"
+        :class="cellClass(mainRow, ABSENCE_COLUMN.type)"
       >
         <Select
           dense
@@ -361,9 +362,9 @@ async function createProject(): Promise<void> {
       </TableCell>
       <TableCell
         :data-r="mainRow"
-        :data-c="GRID_COLUMN.start"
+        :data-c="ABSENCE_COLUMN.fraction"
         dense
-        :class="cellClass(mainRow, GRID_COLUMN.start)"
+        :class="cellClass(mainRow, ABSENCE_COLUMN.fraction)"
       >
         <Select
           dense
@@ -375,10 +376,10 @@ async function createProject(): Promise<void> {
       </TableCell>
       <TableCell
         :data-r="mainRow"
-        :data-c="GRID_COLUMN.end"
+        :data-c="ABSENCE_COLUMN.reason"
         dense
         :colspan="2"
-        :class="cellClass(mainRow, GRID_COLUMN.end)"
+        :class="cellClass(mainRow, ABSENCE_COLUMN.reason)"
       >
         <TextInput
           dense
@@ -389,6 +390,8 @@ async function createProject(): Promise<void> {
         />
       </TableCell>
       <TableCell
+        :data-r="mainRow"
+        :data-c="GRID_COLUMN.hours"
         dense
         numeric
         :title="t('grid.absenceTitle', { kind: tKind(absence.kind), fraction: absence.fraction })"
@@ -401,9 +404,9 @@ async function createProject(): Promise<void> {
       <TableCell dense></TableCell>
       <TableCell
         :data-r="mainRow"
-        :data-c="GRID_COLUMN.note"
+        :data-c="ABSENCE_COLUMN.note"
         dense
-        :class="cellClass(mainRow, GRID_COLUMN.note)"
+        :class="cellClass(mainRow, ABSENCE_COLUMN.note)"
       >
         <TextInput
           dense

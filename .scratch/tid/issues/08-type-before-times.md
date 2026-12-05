@@ -29,9 +29,10 @@ right, never to its left.
    ↑/↓, range extend, Ctrl+Enter and Ctrl+D keep working through the map rather
    than through hard-coded numbers.
 3. **Absence rows.** The fraction and reason keep their current columns for this
-   ticket (they are 10's problem); only the Type cell moves to the front. An
-   absence row must still be fully editable and reachable by keyboard after the
-   shift.
+   ticket (they are 10's problem) — their slots, since every index shifts: the
+   fraction under Start, the reason across End and Break. Only the Type cell
+   moves to the front. An absence row must still be fully editable and reachable
+   by keyboard after the shift.
 4. **Spec.** §5's column list is amended to the order above.
 
 ## Acceptance

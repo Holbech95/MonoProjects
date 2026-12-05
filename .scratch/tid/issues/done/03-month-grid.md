@@ -21,7 +21,7 @@ A month renders as a spreadsheet you can fill in a sitting: one row per day, ISO
 1. **Grid data** — load entries for the visible month ± 1 week via `GET /api/db` (fine at this size) and select in the client. Saving a day is one `PATCH /api/entries/:date` with the day's full entry, debounced ~400 ms, optimistic in the UI with a rollback on error. `POST /api/entries` and `DELETE /api/entries/:id` (soft delete) round it out; `POST /api/entries/:id/restore` undoes a delete.
    - _Done when_ every cell edit reaches `db.json` and survives a reload.
 
-2. **Rows** — one row per date: `Date · ISO week · Start · End · Break · Hours · Type · Project · Task · Location · Transport · Note`, per spec §5. Weekends and holidays render collapsed into one thin row unless they carry an entry. Absence days replace the time/segment columns with `Type` + `fraction` (0.25/0.5/0.75/1) + reason. (Ticket 08 later moved `Type` to the third column; spec §5 is the current order.)
+2. **Rows** — one row per date: `Date · ISO week · Type · Start · End · Break · Hours · Project · Task · Location · Transport · Note` (ticket 08 later moved `Type` to the third column), per spec §5. Weekends and holidays render collapsed into one thin row unless they carry an entry. Absence days replace the time/segment columns with `Type` + `fraction` (0.25/0.5/0.75/1) + reason.
    - Hours are computed (`end − start − break`) and read-only unless the cell is explicitly overridden with a duration.
    - A `＋` on the day expands ordered sub-rows (max 4), each with its own office, transport, times, project, task; a new sub-row inherits the previous one's project/task/office.
    - The day row shows the first segment's project/task/location with `+1` when segments differ.

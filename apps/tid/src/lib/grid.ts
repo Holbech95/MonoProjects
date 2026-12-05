@@ -67,7 +67,10 @@ export type GridColumn =
   | "fraction"
   | "reason";
 
-export type GridHeaderColumn = "date" | "week" | GridColumn;
+/** A column that renders a cell. `fraction` and `reason` reuse another column's slot. */
+export type GridCellColumn = Exclude<GridColumn, "fraction" | "reason">;
+
+export type GridHeaderColumn = "date" | "week" | GridCellColumn;
 
 export interface GridHeaderCell {
   column: GridHeaderColumn;
@@ -105,16 +108,24 @@ export const GRID_COLUMN = Object.fromEntries(
 /** Data columns, excluding the unlabelled actions column. */
 export const GRID_COLUMN_COUNT = GRID_HEADER.length;
 
+/** The read-only columns a week band's label spans: Date and Wk. */
+export const GRID_READONLY_COUNT = GRID_COLUMN.week + 1;
+
 /**
- * An absence row keeps the work row's slots: the type sits in the Type column,
- * the fraction where Start is, the reason across End and Break.
+ * An absence row keeps the work row's slots, named for what they hold there:
+ * the type in the Type column, the fraction where Start is, the reason across
+ * End and Break, the note where it always was.
  */
-const ABSENCE_COLUMNS: Partial<Record<number, GridColumn>> = {
-  [GRID_COLUMN.type]: "type",
-  [GRID_COLUMN.start]: "fraction",
-  [GRID_COLUMN.end]: "reason",
-  [GRID_COLUMN.note]: "note",
+export const ABSENCE_COLUMN: Record<"type" | "fraction" | "reason" | "note", number> = {
+  type: GRID_COLUMN.type,
+  fraction: GRID_COLUMN.start,
+  reason: GRID_COLUMN.end,
+  note: GRID_COLUMN.note,
 };
+
+const ABSENCE_COLUMNS = Object.fromEntries(
+  Object.entries(ABSENCE_COLUMN).map(([column, index]) => [index, column]),
+) as Partial<Record<number, GridColumn>>;
 
 export function cellColumn(index: number, kind: "work" | "absence" | null): GridColumn | null {
   if (kind === "absence") return ABSENCE_COLUMNS[index] ?? null;
@@ -343,6 +354,11 @@ export function writeCell(
   const current = entry ?? blankWorkEntry(context);
 
   if (column === "type") {
+    // `null` is "no entry on that date", not a type. A fill anchored on an
+    // empty day has nothing to spread, and a row whose kind is null is one the
+    // server refuses.
+    if (typeof value !== "string" || value === "") return current;
+
     return withKind(current, value as AbsenceKind | "work", context);
   }
 
