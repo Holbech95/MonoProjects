@@ -14,26 +14,39 @@ all undone or re-seeded._
 
 _Header read `Date · Wk · Type · Start · End · Break · Hours · Project · Task ·
 Location · Transport · Note` in English and `Dato · Uge · Type · …` in Danish,
-at 1600 px and at 800 px. Type is the first focusable cell of every day row, and
-Tab from a row's last action lands on the next row's Type. Switching Tue 1 Dec
+at 1600 px and at 800 px. Type is the first focusable cell of every day row (the
+Date cell holds no control, so the row's first tab stop is Type), and Tab from a
+row's last action lands on the next row's Type. Switching Tue 1 Dec
 work → vacation left date and week untouched, dropped every time input to its
-right, and stored `kind: vacation, costMinutes: 450` with a resolved lot.
-Absence rows took typed reason and note text through to `/api/db`; ↓ from a
-reason cell reached the next row's End, ↑ returned._
+right, and stored `kind: vacation, costMinutes: 450` — the switch sends
+`lotId: null`, so the server resolved and stored the lot. Absence rows took
+typed reason and note text through to `/api/db`; ↓ from a reason cell reached
+the next work row's End, ↑ returned._
 
 _Ctrl+Enter filled Vacation down a two-row Type range from a populated anchor,
-and from an empty anchor it neither writes nor errors. Clearing "No task" down
-a range cleared the stored `taskTypeId`s and left an unlogged day unlogged; the
-same range with "Support" still creates the day. Ctrl+D then Ctrl+Z
-round-tripped a copied day, Ctrl+D inside the history drawer does nothing, and
-thin rows and week bands each sum to the 13 columns the header prints._
+and from an empty anchor it neither writes nor errors. A type fill materialises
+an unlogged day at its norm — the same row `＋ Log time` and a single Type pick
+create — while a cleared value (a null) leaves it unlogged. Clearing "No task"
+down a range cleared the stored `taskTypeId`s and left an unlogged day
+unlogged; the same range with "Support" still creates the day. Ctrl+D then
+Ctrl+Z round-tripped a copied day, Ctrl+D inside the history drawer does
+nothing, and thin rows and week bands each sum to the 13 columns the header
+prints._
 
-_Review: four two-axis rounds. Applied: Ctrl+D copied onto the range's anchor
-instead of the focused cell; an empty-anchor Type fill posted `kind: null` and
-was refused with a 400; the capture-phase shortcuts fired from the week toggle
-and the thin rows' `＋`; `GRID_COLUMN` was typed as total while `fraction` and
-`reason` have no index; and a null fill seeded 08:00–16:00 days on unlogged
-rows. The last round found only judgement calls._
+_Review: five two-axis rounds. Applied from the first four: Ctrl+D copied onto
+the range's anchor instead of the focused cell; an empty-anchor Type fill posted
+`kind: null` and was refused with a 400; the capture-phase shortcuts fired from
+the week toggle and the thin rows' `＋`; `GRID_COLUMN` was typed as total while
+`fraction` and `reason` have no index; and a null fill seeded 08:00–16:00 days
+on unlogged rows. Applied from the fifth, docs and naming only: the README's
+Ctrl+Enter clause, an honest claim for `GRID_HEADER` (it fixes each cell's
+index, not how many cells a row renders), one `isReadOnly` behind both the band
+count and `cellColumn`, the absence map's inverse renamed `ABSENCE_COLUMN_AT`,
+and a dead absence `hours` read removed. Declined with reasons: a type fill
+that materialises unlogged days at their norm — the acceptance asks for the type
+on every selected day, and that is exactly the row a single Type pick creates —
+and moving the header labels out of `grid.ts`, which would split order from copy
+again. The fifth round left no behaviour change._
 
 _Noted, not fixed: the repo has no app-level test harness (root `test.include`
 is `packages/**/*.test.ts`), so the column model is covered by a probe against

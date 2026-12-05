@@ -82,15 +82,15 @@ spent in two places. Every edit is written per day: 400 ms after you stop
 typing, one `PATCH /api/entries/:date` (or a `POST` when the day is new),
 optimistic in the table and rolled back if the server refuses.
 
-| Keys                   | What it does                                           |
-| ---------------------- | ------------------------------------------------------ |
-| Tab / Shift+Tab        | next / previous cell, browser order                    |
-| Enter, ↑ ↓             | same column, next / previous row                       |
-| ← →                    | previous / next cell (not inside a time or text caret) |
-| Ctrl+D                 | copy the previous day's row onto this date             |
-| Shift+click, Shift+↑ ↓ | select a range down one column                         |
-| Ctrl+Enter             | fill the selected range with the anchor cell's value   |
-| Ctrl+Z / Ctrl+Shift+Z  | undo / redo the last 50 grid edits of this session     |
+| Keys                   | What it does                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| Tab / Shift+Tab        | next / previous cell, browser order                                                                  |
+| Enter, ↑ ↓             | same column, next / previous row                                                                     |
+| ← →                    | previous / next cell (not inside a time or text caret)                                               |
+| Ctrl+D                 | copy the previous day's row onto this date                                                           |
+| Shift+click, Shift+↑ ↓ | select a range down one column                                                                       |
+| Ctrl+Enter             | fill the selected range with the anchor cell's value (an empty anchor has none, so it fills nothing) |
+| Ctrl+Z / Ctrl+Shift+Z  | undo / redo the last 50 grid edits of this session                                                   |
 
 "Fill weekdays" writes 08:00–16:00 (or whatever the two time fields say) into
 every weekday of the month that has no entry yet, holidays and weekends

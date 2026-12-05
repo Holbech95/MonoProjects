@@ -79,8 +79,11 @@ export interface GridHeaderCell {
 }
 
 /**
- * One row's columns in the order they render — the header, the cells and the
- * keyboard navigation all read this list, so they cannot drift apart.
+ * One row's columns in the order they render. The header prints this list in
+ * order, and every cell's `data-c` and the keyboard's index→column map take
+ * their index from it, so a column's header and its cells cannot disagree. The
+ * cells themselves are still written in template order: this list fixes the
+ * index each one uses, not the number of `<TableCell>`s a row renders.
  *
  * `Type` comes before the times because it decides what the rest of the row
  * means: switching it re-shapes only the cells to its right.
@@ -108,8 +111,13 @@ export const GRID_COLUMN = Object.fromEntries(
 /** Data columns, excluding the unlabelled actions column. */
 export const GRID_COLUMN_COUNT = GRID_HEADER.length;
 
-/** The read-only columns a week band's label spans: Date and Wk. */
-export const GRID_READONLY_COUNT = GRID_COLUMN.week + 1;
+/** Date and Wk print no cell: they are read, never edited. */
+function isReadOnly(column: GridHeaderColumn): column is "date" | "week" {
+  return column === "date" || column === "week";
+}
+
+/** The leading read-only columns a week band's label spans. */
+export const GRID_READONLY_COUNT = GRID_HEADER.filter((cell) => isReadOnly(cell.column)).length;
 
 /**
  * An absence row keeps the work row's slots, named for what they hold there:
@@ -123,15 +131,16 @@ export const ABSENCE_COLUMN: Record<"type" | "fraction" | "reason" | "note", num
   note: GRID_COLUMN.note,
 };
 
-const ABSENCE_COLUMNS = Object.fromEntries(
+/** `ABSENCE_COLUMN` reversed: the column an absence row renders at an index. */
+const ABSENCE_COLUMN_AT = Object.fromEntries(
   Object.entries(ABSENCE_COLUMN).map(([column, index]) => [index, column]),
 ) as Partial<Record<number, GridColumn>>;
 
 export function cellColumn(index: number, kind: "work" | "absence" | null): GridColumn | null {
-  if (kind === "absence") return ABSENCE_COLUMNS[index] ?? null;
+  if (kind === "absence") return ABSENCE_COLUMN_AT[index] ?? null;
 
   const cell = GRID_HEADER[index];
-  if (cell === undefined || cell.column === "date" || cell.column === "week") return null;
+  if (cell === undefined || isReadOnly(cell.column)) return null;
 
   return cell.column;
 }
@@ -270,8 +279,6 @@ export function readCell(entry: EntryInput | null, segment: number, column: Grid
         return entry.reason;
       case "note":
         return entry.note;
-      case "hours":
-        return entry.costMinutes;
       default:
         return null;
     }

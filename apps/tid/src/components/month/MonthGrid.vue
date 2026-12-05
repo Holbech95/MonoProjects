@@ -159,9 +159,12 @@ const rendered = computed<RenderedDay[]>(() => {
 
 const rowOf = computed(() => new Map(rendered.value.map((day) => [day.date, day.mainRow])));
 
-/** The summary band: label over Date+Wk, three figures, filler to the actions column. */
+/** The summary band: the label, then worked · norm · balance, then filler. */
+const SUMMARY_FIGURES = 3;
 const SUMMARY_FIGURE_SPAN = 2;
-const SUMMARY_FILLER_SPAN = GRID_COLUMN_COUNT + 1 - GRID_READONLY_COUNT - 3 * SUMMARY_FIGURE_SPAN;
+/** The rest of the row, through the unlabelled actions column. */
+const SUMMARY_FILLER_SPAN =
+  GRID_COLUMN_COUNT + 1 - GRID_READONLY_COUNT - SUMMARY_FIGURES * SUMMARY_FIGURE_SPAN;
 
 function rangeLabel(range: ISODate[]): string {
   // A month that starts on a Sunday (or ends on a Monday) has a one-day edge
