@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <title>tid · dagens ur + projektlinjer — PROTOTYPE v4</title>
+    <style>
+      :root {
+        --ui-surface: var(--card, #fff);
+        --ui-fg: var(--foreground, #0f1a24);
+        --ui-muted: var(--muted-foreground, #5a6a7a);
+        --ui-border: var(--border, #d6dee7);
+        --ui-accent: var(--accent, #0f766e);
+        --ui-danger: #b42318;
+        --ui-radius: 8px;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      .proto {
+        font-size: 13px;
+        color: var(--ui-fg);
+        line-height: 1.35;
+      }
+      .proto h1 {
+        font-size: 15px;
+        margin: 0 0 4px;
+      }
+      .sub {
+        color: var(--ui-muted);
+        font-size: 12px;
+        margin: 0 0 10px;
+        max-width: 84ch;
+      }
+      .tabbar {
+        display: flex;
+        gap: 6px;
+        margin: 0 0 10px;
+        flex-wrap: wrap;
+      }
+      .proto button {
+        font: inherit;
+        font-size: 12px;
+        padding: 2px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+        border: 1px solid var(--ui-border);
+        background: transparent;
+        color: var(--ui-muted);
+      }
+      .proto button[aria-pressed="true"] {
+        border-color: var(--ui-accent);
+        color: var(--ui-accent);
+        font-weight: 600;
+      }
+      .toolbar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin: 0 0 8px;
+        flex-wrap: wrap;
+      }
+      .meter {
+        font-size: 11px;
+        color: var(--ui-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .frame {
+        overflow: hidden;
+      }
+      .scaler {
+        transform-origin: top left;
+      }
+      .panel[hidden] {
+        display: none;
+      }
+
+      .sheet {
+        container-type: inline-size;
+        container-name: sheet;
+        background: var(--ui-surface);
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius);
+        overflow: hidden;
+      }
+      .wk {
+        background: color-mix(in srgb, var(--ui-accent) 9%, transparent);
+        border-bottom: 1px solid var(--ui-border);
+        font-size: 12px;
+        padding: 4px 8px;
+        display: flex;
+        gap: 14px;
+        align-items: baseline;
+      }
+      .wk b {
+        font-weight: 600;
+      }
+      .wk .sum {
+        margin-left: auto;
+        display: flex;
+        gap: 16px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ui-muted);
+      }
+      .wk .bal {
+        color: var(--ui-danger);
+        font-weight: 600;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 20px 118px 84px 116px minmax(110px, 1fr) 62px 24px;
+        align-items: center;
+        gap: 2px;
+        padding: 0 8px 0 2px;
+        min-height: 36px;
+        border-bottom: 1px solid var(--ui-border);
+      }
+      .row.abs {
+        grid-template-columns: 20px 118px 84px 96px minmax(0, 1fr) 62px 24px;
+      }
+      .row:hover {
+        background: color-mix(in srgb, var(--ui-accent) 5%, transparent);
+      }
+      .row.open {
+        background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+        border-bottom-color: transparent;
+      }
+      .row.today {
+        box-shadow: inset 3px 0 0 var(--ui-accent);
+      }
+      .row > * {
+        min-width: 0;
+      }
+      .chev {
+        color: var(--ui-muted);
+        font-size: 10px;
+        text-align: center;
+        cursor: pointer;
+        transition: transform 0.12s;
+      }
+      .row.open .chev {
+        transform: rotate(90deg);
+      }
+      .datecell {
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+      }
+      .row.today .datecell {
+        font-weight: 700;
+      }
+      .badge {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        background: var(--ui-accent);
+        color: #fff;
+        border-radius: 4px;
+        padding: 1px 4px;
+        margin-left: 5px;
+        font-weight: 600;
+      }
+      .span {
+        display: flex;
+        align-items: center;
+        font-variant-numeric: tabular-nums;
+        color: var(--ui-muted);
+        white-space: nowrap;
+      }
+      .span.text {
+        display: block;
+      }
+      .span .cell {
+        flex: 0 0 54px;
+        width: 54px;
+      }
+      .hours {
+        text-align: right;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        padding-right: 2px;
+      }
+      .hours.warn {
+        color: var(--ui-danger);
+      }
+      .menu {
+        color: var(--ui-muted);
+        text-align: center;
+        cursor: pointer;
+      }
+      .plain {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .plain.dim {
+        color: var(--ui-muted);
+      }
+      .thinrow {
+        display: grid;
+        grid-template-columns: 20px 118px 1fr;
+        gap: 2px;
+        padding: 0 8px 0 2px;
+        min-height: 26px;
+        align-items: center;
+        background: color-mix(in srgb, var(--ui-muted) 7%, transparent);
+        border-bottom: 1px solid var(--ui-border);
+        font-size: 12px;
+        color: var(--ui-muted);
+      }
+      .logbtn {
+        font-size: 12px;
+        color: var(--ui-accent);
+        font-weight: 500;
+        background: none;
+        border: 0;
+        padding: 0 4px;
+        cursor: pointer;
+        border-radius: 4px;
+        height: 24px;
+      }
+      .logbtn:hover {
+        background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+      }
+
+      /* ── inline cell affordances ─────────────────────────────── */
+      .cell {
+        font: inherit;
+        font-size: 12px;
+        height: 26px;
+        min-width: 0;
+        width: 100%;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        color: inherit;
+        padding: 0 4px;
+        appearance: none;
+        transition:
+          border-color 0.1s,
+          background 0.1s,
+          box-shadow 0.1s;
+      }
+      .cell:focus {
+        outline: 2px solid var(--ui-accent);
+        outline-offset: 0;
+        background: var(--ui-surface);
+      }
+      input.cell.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      select.cell {
+        cursor: pointer;
+        background-image: none;
+        padding-right: 14px;
+      }
+
+      /* variant A — nothing at rest, border + caret on hover */
+      .aff-a .cell:hover {
+        border-color: var(--ui-border);
+      }
+      .aff-a select.cell:hover {
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--ui-muted) 50%),
+          linear-gradient(135deg, var(--ui-muted) 50%, transparent 50%);
+        background-position:
+          calc(100% - 8px) 11px,
+          calc(100% - 5px) 11px;
+        background-size:
+          3px 3px,
+          3px 3px;
+        background-repeat: no-repeat;
+      }
+
+      /* variant B — dotted underline at rest, no hover needed */
+      .aff-b input.cell {
+        border-bottom: 1px dotted color-mix(in srgb, var(--ui-muted) 60%, transparent);
+        border-radius: 5px 5px 0 0;
+      }
+      .aff-b select.cell {
+        text-decoration: underline dotted;
+        text-decoration-color: color-mix(in srgb, var(--ui-muted) 60%, transparent);
+        text-underline-offset: 3px;
+      }
+      .aff-b .cell:hover {
+        background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+      }
+
+      /* variant C — caret always on selects, faint field background on inputs */
+      .aff-c input.cell {
+        background: color-mix(in srgb, var(--ui-muted) 8%, transparent);
+      }
+      .aff-c select.cell {
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--ui-muted) 50%),
+          linear-gradient(135deg, var(--ui-muted) 50%, transparent 50%);
+        background-position:
+          calc(100% - 8px) 11px,
+          calc(100% - 5px) 11px;
+        background-size:
+          3px 3px,
+          3px 3px;
+        background-repeat: no-repeat;
+        background-color: color-mix(in srgb, var(--ui-muted) 8%, transparent);
+      }
+      .aff-c .cell:hover {
+        border-color: var(--ui-border);
+      }
+
+      /* variant D — the whole row reveals its fields on hover */
+      .aff-d .cell {
+        border-color: transparent;
+      }
+      .aff-d .row:hover .cell {
+        border-color: var(--ui-border);
+      }
+      .aff-d .row:hover select.cell,
+      .aff-d .row.force select.cell {
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--ui-muted) 50%),
+          linear-gradient(135deg, var(--ui-muted) 50%, transparent 50%);
+        background-position:
+          calc(100% - 8px) 11px,
+          calc(100% - 5px) 11px;
+        background-size:
+          3px 3px,
+          3px 3px;
+        background-repeat: no-repeat;
+      }
+      .aff-d .row.force .cell {
+        border-color: var(--ui-border);
+      }
+
+      /* ── expanded panel ─────────────────────────────────────── */
+      .pane {
+        background: var(--ui-surface);
+        border-bottom: 1px solid var(--ui-border);
+        padding: 8px 10px 10px 26px;
+        box-shadow: inset 3px 0 0 var(--ui-accent);
+      }
+      .dayrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 12px;
+        align-items: flex-end;
+        padding: 2px 0 8px;
+      }
+      .line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        align-items: flex-end;
+        padding: 3px 0;
+      }
+      .line .ln {
+        width: 16px;
+        font-size: 10px;
+        color: var(--ui-muted);
+        padding-bottom: 7px;
+        text-align: right;
+        flex: 0 0 16px;
+      }
+      .f {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .f > span {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ui-muted);
+      }
+      .f input,
+      .f select {
+        font: inherit;
+        font-size: 12px;
+        height: 24px;
+        padding: 0 5px;
+        border-radius: 5px;
+        border: 1px solid var(--ui-border);
+        background: var(--ui-surface);
+        color: var(--ui-fg);
+      }
+      .f input:focus,
+      .f select:focus {
+        outline: 2px solid var(--ui-accent);
+        outline-offset: 1px;
+      }
+      .f.t input {
+        width: 64px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .f.sel select {
+        width: 132px;
+      }
+      .w-grow {
+        flex: 1 1 170px;
+      }
+      .rm {
+        background: none;
+        border: 0;
+        color: var(--ui-muted);
+        cursor: pointer;
+        font-size: 13px;
+        padding: 0 4px 6px;
+      }
+      .addline {
+        background: none;
+        border: 1px dashed var(--ui-border);
+        border-radius: 5px;
+        color: var(--ui-muted);
+        font-size: 12px;
+        padding: 3px 8px;
+        margin: 4px 0 6px 26px;
+        cursor: pointer;
+      }
+      .sumline {
+        display: flex;
+        gap: 14px;
+        align-items: baseline;
+        font-size: 12px;
+        color: var(--ui-muted);
+        padding: 2px 0 4px 26px;
+        font-variant-numeric: tabular-nums;
+      }
+      .sumline b {
+        color: var(--ui-fg);
+      }
+      .sumline .rest {
+        color: var(--ui-danger);
+      }
+      .sumline .rest.ok {
+        color: var(--ui-success, #0a7a45);
+      }
+      .sumline .eq {
+        font-size: 11px;
+        padding: 1px 8px;
+        margin-left: 4px;
+        border-radius: 5px;
+        cursor: pointer;
+        border: 1px solid var(--ui-danger);
+        color: var(--ui-danger);
+        background: transparent;
+      }
+      .daybar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        align-items: flex-end;
+        border-top: 1px dashed color-mix(in srgb, var(--ui-border) 70%, transparent);
+        padding-top: 6px;
+        margin-left: 18px;
+      }
+      .acts {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .acts button {
+        font-size: 11px;
+        padding: 3px 8px;
+      }
+      .credit {
+        font-size: 12px;
+        color: var(--ui-muted);
+        padding-bottom: 6px;
+      }
+      .credit b {
+        color: var(--ui-fg);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ── locked month ───────────────────────────────────────── */
+      .lockbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        padding: 6px 10px;
+        background: color-mix(in srgb, var(--ui-muted) 12%, transparent);
+        border-bottom: 1px solid var(--ui-border);
+        color: var(--ui-muted);
+      }
+      .lockbar b {
+        color: var(--ui-fg);
+      }
+      .lockbar .ok {
+        margin-left: auto;
+        border-color: var(--ui-accent);
+        color: var(--ui-accent);
+        font-weight: 600;
+      }
+      .lockbar.pending {
+        background: color-mix(in srgb, var(--ui-danger) 12%, transparent);
+        color: var(--ui-danger);
+      }
+      .lockbar.pending b {
+        color: var(--ui-danger);
+      }
+
+      .variantlbl {
+        font-size: 11px;
+        color: var(--ui-muted);
+        margin: 12px 0 3px;
+      }
+      .variantlbl b {
+        color: var(--ui-fg);
+      }
+      .hint {
+        font-size: 11px;
+        color: var(--ui-muted);
+        margin: 8px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto">
+      <h1>Dagens ur + projektlinjer — prototype v4</h1>
+      <p class="sub">
+        <b>PROTOTYPE, smid væk.</b> Dagen har ét ur (start–slut, pause) og en række projektlinjer,
+        der kun bærer brugt tid. Linjerne summer til dagens timer; resten står som ufordelt.
+        Pile-taster flytter mellem felter, Enter åbner dagen, Esc lukker.
+      </p>
+
+      <div class="tabbar">
+        <button data-tab="dec" aria-pressed="true">December · åben</button>
+        <button data-tab="nov">November · afsluttet</button>
+        <button data-tab="aff">Kan man se at det kan tastes?</button>
+      </div>
+
+      <div class="panel" id="p-dec">
+        <div class="toolbar">
+          <span class="meter">vindue:</span>
+          <button data-w="1366" aria-pressed="true">1366</button>
+          <button data-w="1100">1100</button>
+          <button data-w="900">900</button>
+          <span class="meter" id="wcap"></span>
+          <span class="meter" style="margin-left: 14px"
+            >klik en række · ←/→ mellem felter · ↑/↓ mellem dage · Enter/Esc</span
+          >
+        </div>
+        <div class="frame" id="f1"><div class="scaler" id="s1"></div></div>
+      </div>
+
+      <div class="panel" id="p-nov" hidden>
+        <div class="sub" style="margin-bottom: 8px">
+          En afsluttet måned er læsbar, men en ændring skal bekræftes: rør ved et felt, og bjælken
+          skifter til “ændring ikke gemt” med OK og Fortryd. <b>Prøv at taste i et felt.</b>
+        </div>
+        <div class="frame"><div id="s2"></div></div>
+      </div>
+
+      <div class="panel" id="p-aff" hidden>
+        <div class="sub" style="margin-bottom: 0">
+          Fire måder at vise at en værdi kan tastes, uden at rækken bliver en formular. Hold musen
+          over rækkerne.
+        </div>
+        <div id="s3"></div>
+      </div>
+    </div>
+
+    <script>
+      const TODAY = "Fre 4. dec";
+      const TYPE_OPTS = ["Arbejde", "Ferie", "Syg", "Særlig dag", "Afspadsering"];
+      const PROJ_OPTS = ["Fjord portal", "Data platform", "Internt"];
+      const TASK_OPTS = ["Udvikling", "Møde", "Ingen opgave"];
+      const m = (h, mi = 0) => h * 60 + mi;
+      const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
+
+      const dec = [
+        {
+          date: "Tir 1. dec",
+          type: "Arbejde",
+          start: "08:00",
+          end: "16:00",
+          brk: 30,
+          lines: [
+            {
+              proj: "Fjord portal",
+              task: "Udvikling",
+              place: "Hovedkontoret",
+              trans: "Cykel",
+              km: "",
+              min: m(7, 30),
+            },
+          ],
+        },
+        {
+          date: "Ons 2. dec",
+          type: "Arbejde",
+          start: "08:00",
+          end: "16:30",
+          brk: 30,
+          lines: [
+            {
+              proj: "Fjord portal",
+              task: "Udvikling",
+              place: "Hjemme",
+              trans: "—",
+              km: "",
+              min: m(3),
+            },
+            {
+              proj: "Data platform",
+              task: "Møde",
+              place: "Hovedkontoret",
+              trans: "Kørte selv",
+              km: "46",
+              min: m(4, 30),
+            },
+          ],
+        },
+        {
+          date: "Tor 3. dec",
+          type: "Ferie",
+          frac: "Hel dag",
+          credit: m(7, 30),
+          reason: "Juleferie",
+        },
+        {
+          date: TODAY,
+          type: "Arbejde",
+          start: "08:00",
+          end: "16:00",
+          brk: 30,
+          lines: [],
+          today: true,
+        },
+        { date: "Lør 5. dec", weekend: true },
+        { date: "Søn 6. dec", weekend: true },
+      ];
+      const nov = [
+        {
+          date: "Man 2. nov",
+          type: "Arbejde",
+          start: "08:00",
+          end: "16:00",
+          brk: 30,
+          lines: [
+            {
+              proj: "Data platform",
+              task: "Udvikling",
+              place: "Hovedkontoret",
+              trans: "Cykel",
+              km: "",
+              min: m(7, 30),
+            },
+          ],
+        },
+        {
+          date: "Tir 3. nov",
+          type: "Arbejde",
+          start: "07:45",
+          end: "15:45",
+          brk: 30,
+          lines: [
+            {
+              proj: "Fjord portal",
+              task: "Møde",
+              place: "Hovedkontoret",
+              trans: "Kørte selv",
+              km: "46",
+              min: m(5),
+            },
+            {
+              proj: "Internt",
+              task: "Ingen opgave",
+              place: "Hjemme",
+              trans: "—",
+              km: "",
+              min: m(2, 30),
+            },
+          ],
+        },
+      ];
+
+      const open = new Set(["Ons 2. dec"]);
+      const state = { pending: false };
+
+      /* ── derived numbers ─────────────────────────────────────── */
+      const toMin = (s) => {
+        const [h, mi] = s.split(":").map(Number);
+        return h * 60 + mi;
+      };
+      const avail = (d) =>
+        d.start && d.end
+          ? toMin(d.end) - toMin(d.start) + (toMin(d.end) < toMin(d.start) ? 24 * 60 : 0) - d.brk
+          : 0;
+      const allocated = (d) => (d.lines ?? []).reduce((sum, l) => sum + (l.min || 0), 0);
+
+      /* ── inline cells ────────────────────────────────────────── */
+      const cellSel = (cur, opts, col, row) =>
+        `<select class="cell" data-col="${col}" data-row="${row}"><option>${cur}</option>${opts
+          .filter((o) => o !== cur)
+          .map((o) => `<option>${o}</option>`)
+          .join("")}</select>`;
+      const cellNum = (val, col, row) =>
+        `<input class="cell num" data-col="${col}" data-row="${row}" value="${val}">`;
+
+      function spanCell(d) {
+        if (d.lines.length > 1) return `<span class="span text">${d.start}–${d.end}</span>`;
+        return `<span class="span">${cellNum(d.start, 1, 0)}<span style="padding:0 1px">–</span>${cellNum(d.end, 2, 0)}</span>`;
+      }
+
+      function row(d, rowIndex, locked) {
+        const i = rowIndex;
+        if (d.weekend)
+          return `<div class="thinrow"><span></span><span>${d.date}</span><span>Weekend</span></div>`;
+        const isOpen = open.has(d.date);
+        const kind = d.frac ? "abs" : "work";
+        const alloc = allocated(d),
+          av = avail(d),
+          rest = av - alloc;
+        const hoursCell = d.frac
+          ? `<span class="hours">${fmt(d.credit)}</span>`
+          : `<span class="hours${rest < 0 ? " warn" : ""}" title="${rest > 0 ? `ufordelt ${fmt(rest)}` : ""}">${alloc ? fmt(alloc) : "—"}</span>`;
+
+        let body;
+        if (d.frac) {
+          body = `<span class="chev">▶</span>
+      <span class="datecell">${d.date}</span>
+      ${cellSel(d.type, TYPE_OPTS, 0, i)}
+      <span class="plain dim">${d.frac}</span>
+      <span class="plain dim">${d.reason}</span>
+      ${hoursCell}<span class="menu" data-stop>⋯</span>`;
+        } else {
+          const multi = d.lines.length > 1;
+          const projCell = multi
+            ? `<span class="plain">${d.lines[0].proj} <span class="dim">· ${d.lines.length} linjer</span></span>`
+            : d.lines.length
+              ? cellSel(d.lines[0].proj, PROJ_OPTS, 3, i)
+              : `<span class="plain"><button class="logbtn" data-log="${d.date}">＋ Log dagen</button></span>`;
+          body = `<span class="chev">▶</span>
+      <span class="datecell">${d.date}${d.today ? '<span class="badge">i dag</span>' : ""}</span>
+      ${cellSel(d.type, TYPE_OPTS, 0, i)}
+      ${spanCell(d)}
+      ${projCell}
+      ${hoursCell}<span class="menu" data-stop>⋯</span>`;
+        }
+        return `<div class="row ${kind}${isOpen ? " open" : ""}${d.today ? " today" : ""}" data-day="${d.date}" data-row="${i}">${body}</div>
+    ${isOpen ? pane(d, locked) : ""}`;
+      }
+
+      /* ── the panel ───────────────────────────────────────────── */
+      const F = (label, value, cls = "", extra = "") =>
+        `<label class="f ${cls}"><span>${label}</span><input value="${value}" ${extra}></label>`;
+      const S = (label, value, opts) =>
+        `<label class="f sel"><span>${label}</span><select>${[
+          value,
+          ...opts.filter((o) => o !== value),
+        ]
+          .map((o) => `<option>${o}</option>`)
+          .join("")}</select></label>`;
+
+      function pane(d, locked) {
+        if (d.frac)
+          return `<div class="pane" data-day="${d.date}">
+    <div class="dayrow">${S("Omfang", d.frac, ["Halv dag", "Kvart dag"])}${S("Type", d.type, TYPE_OPTS.slice(0, 4))}
+      <span class="credit">Kredit <b>${fmt(d.credit)}</b></span></div>
+    <div class="line"><span class="ln"></span>${F("Begrundelse", d.reason, "w-grow")}</div>
+    <div class="daybar"><div class="acts"><button>Historie</button><button>Slet dag</button></div></div>
+  </div>`;
+
+        const av = avail(d),
+          alloc = allocated(d),
+          rest = av - alloc;
+        const lines = d.lines.length
+          ? d.lines
+              .map(
+                (l, idx) => `
+    <div class="line"><span class="ln">${idx + 1}</span>
+      ${S("Projekt", l.proj, PROJ_OPTS)}${S("Opgave", l.task, TASK_OPTS)}
+      ${S("Sted", l.place, ["Hjemme", "Kontoret Ø"])}${S("Transport", l.trans, ["Cykel", "Kørte selv", "Kollegas bil"])}
+      ${l.km ? F("km", l.km, "t") : ""}
+      ${F("Tid", fmt(l.min), "t")}
+      ${d.lines.length > 1 ? `<button class="rm" data-stop>×</button>` : ""}</div>`,
+              )
+              .join("")
+          : `<div class="line"><span class="ln">1</span>${S("Projekt", "Fjord portal", PROJ_OPTS)}${S("Opgave", "Udvikling", TASK_OPTS)}
+       ${S("Sted", "Hovedkontoret", ["Hjemme"])}${S("Transport", "—", ["Cykel", "Kørte selv"])}${F("Tid", "0:00", "t")}</div>`;
+
+        return `<div class="pane" data-day="${d.date}">
+    <div class="dayrow">${F("Start", d.start, "t")}${F("Slut", d.end, "t")}${F("Pause", fmt(d.brk), "t")}
+      <span class="credit">Dagens tid <b>${fmt(av)}</b></span></div>
+    ${lines}
+    <button class="addline">＋ Tilføj projektlinje</button>
+    <div class="sumline">Fordelt <b>${fmt(alloc)}</b>
+      <span class="rest${rest === 0 ? " ok" : ""}">${rest === 0 ? "· alt fordelt" : rest > 0 ? `· ufordelt ${fmt(rest)}` : `· ${fmt(-rest)} for meget`}</span>
+      ${rest !== 0 ? `<button class="eq" data-eq="${d.date}">Udlign</button>` : ""}
+    </div>
+    <div class="daybar">${F("Note", "", "w-grow")}
+      <div class="acts"><button>Del dag</button><button>Historie</button><button>Slet dag</button></div></div>
+  </div>`;
+      }
+
+      const band = (
+        label = "Uge 49 · 1.–6. dec",
+      ) => `<div class="wk"><b>${label}</b><span class="sum">
+    <span>Arbejdet 104:30</span><span>Norm 163:30</span>
+    <span>Balance <span class="bal">−14:00</span></span></span></div>`;
+
+      /* ── sheet ───────────────────────────────────────────────── */
+      function sheet(days, { lock = null, bandLabel } = {}) {
+        const rows = days.map((d, i) => row(d, i, !!lock)).join("");
+        const bar = lock
+          ? `<div class="lockbar" id="lockbar">
+      <span>${lock.title}</span><b>${lock.note}</b>
+      <button class="ok" id="okbtn" hidden>OK — gem denne dag</button>
+      <button id="cancelbtn" hidden>Fortryd</button>
+    </div>`
+          : "";
+        return `<div class="sheet aff-a">${bar}${band(bandLabel)}${rows}</div>`;
+      }
+
+      /* ── keyboard: arrows walk the live cells ────────────────── */
+      function wireKeys(host) {
+        host.querySelectorAll(".cell").forEach((el) => {
+          el.addEventListener("keydown", (e) => {
+            const row = Number(el.dataset.row),
+              col = Number(el.dataset.col);
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              const dir = e.key === "ArrowRight" ? 1 : -1;
+              const next = host.querySelector(`.cell[data-row="${row}"][data-col="${col + dir}"]`);
+              if (next) {
+                e.preventDefault();
+                next.focus();
+                next.select?.();
+              }
+            }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              const dir = e.key === "ArrowDown" ? 1 : -1;
+              let r = row + dir;
+              while (host.querySelector(`[data-row="${r}"]`)) {
+                const next =
+                  host.querySelector(`.cell[data-row="${r}"][data-col="${col}"]`) ||
+                  host.querySelector(`[data-row="${r}"] .cell`);
+                if (next) {
+                  e.preventDefault();
+                  next.focus();
+                  next.select?.();
+                  return;
+                }
+                r += dir;
+              }
+            }
+          });
+        });
+      }
+      function wireRows(host, days, redraw) {
+        host.querySelectorAll(".row").forEach((el) =>
+          el.addEventListener("click", (e) => {
+            if (e.target.closest("[data-stop]")) return;
+            const key = el.dataset.day;
+            open.has(key) ? open.delete(key) : open.add(key);
+            redraw();
+          }),
+        );
+        host
+          .querySelectorAll(".cell")
+          .forEach((el) => el.addEventListener("mousedown", (e) => e.stopPropagation()));
+        host.querySelectorAll("[data-eq]").forEach((b) =>
+          b.addEventListener("click", () => {
+            const d = days.find((x) => x.date === b.dataset.eq);
+            const last = d && d.lines[d.lines.length - 1];
+            if (last) last.min = avail(d) - (allocated(d) - last.min);
+            redraw();
+          }),
+        );
+        host.querySelectorAll("[data-day]").forEach((el) =>
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.target.closest(".cell")) {
+              e.preventDefault();
+              open.add(el.dataset.day);
+              redraw();
+            }
+            if (e.key === "Escape") {
+              open.delete(el.dataset.day);
+              redraw();
+            }
+          }),
+        );
+      }
+
+      /* ── tab 1 ───────────────────────────────────────────────── */
+      const s1 = document.getElementById("s1"),
+        f1 = document.getElementById("f1"),
+        cap = document.getElementById("wcap");
+      function draw1(w) {
+        const scale = Math.min(1, 940 / w);
+        s1.style.transform = `scale(${scale})`;
+        s1.style.width = w + "px";
+        s1.innerHTML = sheet(dec);
+        wireRows(s1, dec, () => draw1(w));
+        wireKeys(s1);
+        f1.style.height = s1.firstChild.offsetHeight * scale + "px";
+        cap.textContent = `${w} px · vist ved ${Math.round(scale * 100)} %`;
+      }
+      document.querySelectorAll("[data-w]").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll("[data-w]")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          draw1(Number(b.dataset.w));
+        }),
+      );
+
+      /* ── tab 2: the locked month ─────────────────────────────── */
+      const s2 = document.getElementById("s2");
+      const LOCK_NOV = {
+        title: "November 2026 er afsluttet · låst manuelt 2. dec.",
+        note: "Uden et manuelt lås var den låst automatisk 10. dec (10 dage efter månedens udgang).",
+      };
+      let pendingDay = null;
+      function barText(bar, day) {
+        bar.classList.toggle("pending", !!day);
+        bar.firstElementChild.textContent = day ? `Ændring i ${day}.` : LOCK_NOV.title;
+        bar.querySelector("b").textContent = day
+          ? "Ikke gemt endnu — OK gemmer denne dag."
+          : LOCK_NOV.note;
+        bar.querySelector("#okbtn").hidden = !day;
+        bar.querySelector("#cancelbtn").hidden = !day;
+      }
+      function draw2() {
+        s2.innerHTML = sheet(nov, { lock: LOCK_NOV, bandLabel: "Uge 45 · 2.–8. nov" });
+        wireRows(s2, nov, draw2);
+        wireKeys(s2);
+        const bar = s2.querySelector("#lockbar");
+        barText(bar, pendingDay);
+        s2.querySelectorAll(".cell, .pane input, .pane select").forEach((el) => {
+          el.addEventListener("change", () => {
+            pendingDay = el.closest("[data-day]")?.dataset.day || pendingDay || nov[0].date;
+            barText(bar, pendingDay);
+          });
+        });
+        s2.querySelector("#okbtn").addEventListener("click", () => {
+          pendingDay = null;
+          barText(bar, null);
+        });
+        s2.querySelector("#cancelbtn").addEventListener("click", () => {
+          pendingDay = null;
+          draw2();
+        });
+      }
+
+      /* ── tab 3: affordance variants ──────────────────────────── */
+      const s3 = document.getElementById("s3");
+      const demoDay = {
+        date: "Tir 1. dec",
+        type: "Arbejde",
+        start: "08:00",
+        end: "16:00",
+        brk: 30,
+        lines: [
+          {
+            proj: "Fjord portal",
+            task: "Udvikling",
+            place: "Hovedkontoret",
+            trans: "Cykel",
+            km: "",
+            min: m(7, 30),
+          },
+        ],
+      };
+      function variant(cls, title, note, force = false) {
+        const html = row(demoDay, 0, false).replace(
+          'class="row work',
+          force ? 'class="row work force' : 'class="row work',
+        );
+        return `<div class="variantlbl"><b>${title}</b> — ${note}</div>
+    <div class="sheet ${cls}">${html}</div>`;
+      }
+      s3.innerHTML =
+        variant(
+          "aff-a",
+          "A · rolig",
+          "intet ved hvile; ramme og en lille pil dukker op ved hover",
+        ) +
+        variant(
+          "aff-b",
+          "B · stiplet understregning",
+          "man kan se det hele tiden, men det larmer i en måned med 21 rækker",
+        ) +
+        variant(
+          "aff-c",
+          "C · synligt felt",
+          "tættest på en formular; tilbage til “elleve kasser” som ticket 10 klagede over",
+        ) +
+        variant(
+          "aff-d",
+          "D · rækken afslører sig",
+          "hold musen over rækken (her vist fremtvunget): alle felter får ramme på én gang",
+          true,
+        );
+
+      /* tabs */
+      document.querySelectorAll(".tabbar button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll(".tabbar button")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          ["dec", "nov", "aff"].forEach(
+            (k) => (document.getElementById("p-" + k).hidden = k !== b.dataset.tab),
+          );
+          if (b.dataset.tab === "dec")
+            draw1(Number(document.querySelector("[data-w][aria-pressed='true']").dataset.w));
+          if (b.dataset.tab === "nov") draw2();
+        }),
+      );
+      draw1(1366);
+      draw2();
+    </script>
+  </body>
+</html>

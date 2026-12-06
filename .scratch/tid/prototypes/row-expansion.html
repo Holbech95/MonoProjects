@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <title>tid · månedsgrid med rækkeudvidelse — PROTOTYPE</title>
+    <style>
+      :root {
+        --ui-surface: var(--card, #fff);
+        --ui-fg: var(--foreground, #0f1a24);
+        --ui-muted: var(--muted-foreground, #5a6a7a);
+        --ui-border: var(--border, #d6dee7);
+        --ui-accent: var(--accent, #0f766e);
+        --ui-danger: #b42318;
+        --ui-radius: 8px;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      .proto {
+        font-size: 13px;
+        color: var(--ui-fg);
+        line-height: 1.35;
+      }
+      .proto h1 {
+        font-size: 15px;
+        margin: 0 0 4px;
+      }
+      .proto h2 {
+        font-size: 13px;
+        margin: 0 0 2px;
+      }
+      .proto .q {
+        color: var(--ui-accent);
+        font-weight: 600;
+      }
+      .proto .sub {
+        color: var(--ui-muted);
+        font-size: 12px;
+        margin: 0 0 10px;
+        max-width: 82ch;
+      }
+      .proto .tabbar {
+        display: flex;
+        gap: 6px;
+        margin: 0 0 12px;
+        flex-wrap: wrap;
+      }
+      .proto button {
+        font: inherit;
+        font-size: 12px;
+        padding: 2px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+        border: 1px solid var(--ui-border);
+        background: transparent;
+        color: var(--ui-muted);
+      }
+      .proto button[aria-pressed="true"] {
+        border-color: var(--ui-accent);
+        color: var(--ui-accent);
+        font-weight: 600;
+      }
+      .proto .toolbar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin: 0 0 8px;
+        flex-wrap: wrap;
+      }
+      .meter {
+        font-size: 11px;
+        color: var(--ui-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .frame {
+        overflow: hidden;
+      }
+      .scaler {
+        transform-origin: top left;
+      }
+      .panel[hidden] {
+        display: none;
+      }
+
+      /* ── the month ─────────────────────────────────────────── */
+      .sheet {
+        background: var(--ui-surface);
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius);
+        overflow: hidden;
+      }
+      .wk {
+        background: color-mix(in srgb, var(--ui-accent) 9%, transparent);
+        border-bottom: 1px solid var(--ui-border);
+        font-size: 12px;
+        padding: 4px 8px;
+        display: flex;
+        gap: 14px;
+        align-items: baseline;
+      }
+      .wk b {
+        font-weight: 600;
+      }
+      .wk .sum {
+        margin-left: auto;
+        display: flex;
+        gap: 16px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ui-muted);
+      }
+      .wk .bal {
+        color: var(--ui-danger);
+        font-weight: 600;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 22px 122px 88px 132px minmax(0, 1fr) 62px 26px;
+        align-items: center;
+        gap: 4px;
+        padding: 0 8px 0 4px;
+        min-height: 34px;
+        border-bottom: 1px solid var(--ui-border);
+        cursor: pointer;
+      }
+      .row:hover {
+        background: color-mix(in srgb, var(--ui-accent) 5%, transparent);
+      }
+      .row.open {
+        background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+        border-bottom-color: transparent;
+      }
+      .row.today {
+        box-shadow: inset 3px 0 0 var(--ui-accent);
+      }
+      .row > * {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .chev {
+        color: var(--ui-muted);
+        font-size: 10px;
+        text-align: center;
+        transition: transform 0.12s;
+      }
+      .row.open .chev {
+        transform: rotate(90deg);
+      }
+      .date {
+        font-weight: 500;
+      }
+      .row.today .date {
+        font-weight: 700;
+      }
+      .type {
+        color: var(--ui-muted);
+      }
+      .span {
+        font-variant-numeric: tabular-nums;
+        color: var(--ui-muted);
+      }
+      .proj {
+        color: var(--ui-fg);
+      }
+      .proj .dim {
+        color: var(--ui-muted);
+      }
+      .hours {
+        text-align: right;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .menu {
+        color: var(--ui-muted);
+        text-align: center;
+      }
+      .badge {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        background: var(--ui-accent);
+        color: #fff;
+        border-radius: 4px;
+        padding: 1px 4px;
+        margin-left: 5px;
+        font-weight: 600;
+      }
+      .thinrow {
+        display: grid;
+        grid-template-columns: 22px 122px 1fr;
+        gap: 4px;
+        padding: 0 8px 0 4px;
+        min-height: 26px;
+        align-items: center;
+        background: color-mix(in srgb, var(--ui-muted) 7%, transparent);
+        border-bottom: 1px solid var(--ui-border);
+        font-size: 12px;
+        color: var(--ui-muted);
+      }
+      .logbtn {
+        font-size: 12px;
+        color: var(--ui-accent);
+        font-weight: 500;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      /* ── the expanded panel ────────────────────────────────── */
+      .panel {
+        background: var(--ui-surface);
+        border-bottom: 1px solid var(--ui-border);
+        padding: 8px 10px 10px 30px;
+        box-shadow: inset 3px 0 0 var(--ui-accent);
+      }
+      .line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        align-items: flex-end;
+        padding: 3px 0;
+      }
+      .line .ln {
+        width: 16px;
+        font-size: 10px;
+        color: var(--ui-muted);
+        padding-bottom: 7px;
+        text-align: right;
+        flex: 0 0 16px;
+      }
+      .f {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .f > span {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ui-muted);
+      }
+      .f input,
+      .f select {
+        font: inherit;
+        font-size: 12px;
+        height: 24px;
+        padding: 0 5px;
+        border-radius: 5px;
+        border: 1px solid var(--ui-border);
+        background: var(--ui-surface);
+        color: var(--ui-fg);
+      }
+      .f input:focus,
+      .f select:focus {
+        outline: 2px solid var(--ui-accent);
+        outline-offset: 1px;
+      }
+      .f.t input {
+        width: 62px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .f.proj input {
+        width: 150px;
+      }
+      .f.name input {
+        width: 130px;
+      }
+      .f.sel select {
+        width: 132px;
+      }
+      .w-time {
+        width: 62px;
+      }
+      .w-num {
+        width: 46px;
+      }
+      .w-grow {
+        flex: 1 1 160px;
+      }
+      .rm {
+        background: none;
+        border: 0;
+        color: var(--ui-muted);
+        cursor: pointer;
+        font-size: 13px;
+        padding: 0 4px 6px;
+      }
+      .addline {
+        background: none;
+        border: 1px dashed var(--ui-border);
+        border-radius: 5px;
+        color: var(--ui-muted);
+        font-size: 12px;
+        padding: 3px 8px;
+        margin: 4px 0 6px 26px;
+        cursor: pointer;
+      }
+      .daybar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        align-items: flex-end;
+        border-top: 1px dashed color-mix(in srgb, var(--ui-border) 70%, transparent);
+        padding-top: 6px;
+        margin-left: 18px;
+      }
+      .acts {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .acts button {
+        font-size: 11px;
+        padding: 3px 8px;
+      }
+      .absrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: flex-end;
+        padding: 2px 0 6px 18px;
+      }
+      .credit {
+        font-size: 12px;
+        color: var(--ui-muted);
+        padding-bottom: 6px;
+      }
+      .credit b {
+        color: var(--ui-fg);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .variantlbl {
+        font-size: 11px;
+        color: var(--ui-muted);
+        margin: 10px 0 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto">
+      <h1>Månedsgrid med rækkeudvidelse — prototype</h1>
+      <p class="sub">
+        <b>PROTOTYPE, smid væk.</b> Rækken er én linje, der kan læses hen over skærmen; alt der
+        redigeres bor i panelet under den. Klik på en dag for at åbne den. Ingen vandret scroll,
+        ingen knæk, ingen kolonner at malke ned.
+      </p>
+
+      <div class="tabbar">
+        <button data-tab="m" aria-pressed="true">Måneden · klik for at åbne</button>
+        <button data-tab="d">De fire slags dage, åbne</button>
+        <button data-tab="s">Rækkens indhold</button>
+      </div>
+
+      <div class="panel" id="p-m">
+        <div class="toolbar" id="wbar">
+          <span class="meter">vindue:</span>
+          <button data-w="1366" aria-pressed="true">1366</button>
+          <button data-w="1100">1100</button>
+          <button data-w="900">900</button>
+          <span class="meter" id="wcap"></span>
+          <label
+            class="meter"
+            style="margin-left: 12px; display: flex; gap: 4px; align-items: center"
+          >
+            <input type="checkbox" id="multi" /> flere dage åbne ad gangen
+          </label>
+        </div>
+        <div class="frame" id="f1"><div class="scaler" id="s1"></div></div>
+      </div>
+
+      <div class="panel" id="p-d" hidden>
+        <div class="sub" style="margin-bottom: 8px">
+          De fire tilstande en dag kan have, alle åbne på én gang: en almindelig dag, en dag med to
+          projektlinjer, en fraværsdag og en tom dag med “log tid”-knappen.
+        </div>
+        <div id="s3"></div>
+      </div>
+
+      <div class="panel" id="p-s" hidden>
+        <div class="sub" style="margin-bottom: 0">
+          Tre bud på den lukkede række. Alle tre er fluide og passer i 900&nbsp;px; forskellen er
+          hvor meget man kan se uden at åbne dagen, og hvor meget rækken larmer.
+        </div>
+        <div id="s2"></div>
+      </div>
+    </div>
+
+    <script>
+      /* ── data ────────────────────────────────────────────────── */
+      const TODAY = "Fre 4. dec";
+      const days = [
+        {
+          date: "Tir 1. dec",
+          wk: 49,
+          worked: "7:30",
+          spans: ["08:00–16:00"],
+          brk: "0:30",
+          segs: [
+            {
+              start: "08:00",
+              end: "16:00",
+              proj: "Fjord portal",
+              task: "Udvikling",
+              place: "Hovedkontoret",
+              trans: "Cykel",
+              km: "",
+              note: "Sprint 49",
+            },
+          ],
+        },
+        {
+          date: "Ons 2. dec",
+          wk: 49,
+          worked: "7:30",
+          spans: ["08:00–12:00", "12:30–16:30"],
+          brk: "0:30",
+          segs: [
+            {
+              start: "08:00",
+              end: "12:00",
+              proj: "Fjord portal",
+              task: "Udvikling",
+              place: "Hjemme",
+              trans: "—",
+              km: "",
+              note: "",
+            },
+            {
+              start: "12:30",
+              end: "16:30",
+              proj: "Data platform",
+              task: "Møde",
+              place: "Hovedkontoret",
+              trans: "Kørte selv",
+              km: "46",
+              note: "Sprint review",
+            },
+          ],
+        },
+        {
+          date: "Tor 3. dec",
+          wk: 49,
+          absence: { kind: "Ferie", frac: "Hel dag", credit: "7:30", reason: "Juleferie" },
+        },
+        { date: TODAY, wk: 49, empty: true },
+        { date: "Lør 5. dec", wk: 49, thin: "Weekend" },
+        { date: "Søn 6. dec", wk: 49, thin: "Weekend" },
+      ];
+      const open = new Set(["Tir 1. dec"]);
+
+      /* ── bits ────────────────────────────────────────────────── */
+      const F = (label, value, cls = "", w = "") =>
+        `<label class="f ${cls}"><span>${label}</span><input value="${value}" ${w ? `style="width:${w}"` : ""}></label>`;
+      const S = (label, value, opts) =>
+        `<label class="f sel"><span>${label}</span><select>${[value, ...opts]
+          .map((o) => `<option${o === value ? " selected" : ""}>${o}</option>`)
+          .join("")}</select></label>`;
+
+      function sumLine(d) {
+        if (d.absence)
+          return `<span class="span">${d.absence.frac}</span>
+    <span class="proj"><span class="dim">${d.absence.reason}</span></span>`;
+        if (d.empty)
+          return `<span class="span">—</span>
+    <span class="proj"><button class="logbtn" data-log="${d.date}">＋ Log 08:00–16:00</button></span>`;
+        const extra =
+          d.segs.length > 1 ? `<span class="dim"> · ${d.segs.length} linjer</span>` : "";
+        return `<span class="span">${d.spans[0]}${d.segs.length > 1 ? " …" : ""}</span>
+    <span class="proj">${d.segs[0].proj}${extra} <span class="dim">· ${d.segs[0].task}</span></span>`;
+      }
+
+      function row(d) {
+        if (d.thin)
+          return `<div class="thinrow"><span></span><span>${d.date}</span><span>${d.thin}</span></div>`;
+        const isOpen = open.has(d.date);
+        const badge = d.date === TODAY ? `<span class="badge">i dag</span>` : "";
+        const type = d.absence ? d.absence.kind : d.empty ? "" : "Arbejde";
+        return `
+  <div class="row${isOpen ? " open" : ""}${d.date === TODAY ? " today" : ""}" data-day="${d.date}">
+    <span class="chev">▶</span>
+    <span class="date">${d.date}${badge}</span>
+    <span class="type">${type}</span>
+    ${sumLine(d)}
+    <span class="hours">${d.absence ? d.absence.credit : (d.worked ?? "—")}</span>
+    <span class="menu">⋯</span>
+  </div>
+  ${isOpen ? panel(d) : ""}`;
+      }
+
+      function panel(d) {
+        if (d.empty)
+          return `<div class="panel">
+    <div class="absrow">${F("Start", "08:00", "t")}${F("Slut", "16:00", "t")}
+      ${F("Pause", "0:30", "t")}<span class="credit">Timer <b>7:30</b></span></div>
+    <div class="line"><span class="ln">1</span>
+      ${S("Projekt", "Fjord portal", ["Data platform", "Internt"])}
+      ${S("Opgave", "Udvikling", ["Møde", "Ingen"])}
+      ${S("Sted", "Hovedkontoret", ["Hjemme"])}
+      ${S("Transport", "—", ["Cykel", "Kørte selv", "Kollegas bil"])}
+      <button class="addline" style="margin:0">＋ Tilføj projektlinje</button></div>
+    <div class="daybar">${F("Note", "", "w-grow")}
+      <div class="acts"><button>Del dag</button><button>Historie</button></div></div>
+  </div>`;
+        if (d.absence)
+          return `<div class="panel">
+    <div class="absrow">${S("Omfang", "Hel dag", ["Halv dag", "Kvart dag"])}${S("Type", d.absence.kind, ["Ferie", "Syg", "Særlig dag", "Afspadsering"])}
+      <span class="credit">Kredit <b>${d.absence.credit}</b></span></div>
+    <div class="line">${F("Begrundelse", d.absence.reason, "w-grow")}</div>
+    <div class="daybar"><div class="acts"><button>Historie</button><button>Slet dag</button></div></div>
+  </div>`;
+        const lines = d.segs
+          .map(
+            (s, i) => `
+    <div class="line"><span class="ln">${i + 1}</span>
+      ${F("Start", s.start, "t")}${F("Slut", s.end, "t")}
+      ${S("Projekt", s.proj, ["Data platform", "Internt"])}
+      ${S("Opgave", s.task, ["Møde", "Ingen"])}
+      ${S("Sted", s.place, ["Hjemme", "Kontoret Ø"])}
+      ${S("Transport", s.trans, ["Cykel", "Kørte selv", "Kollegas bil"])}
+      ${s.km ? F("km", s.km, "t") : ""}
+      ${d.segs.length > 1 ? `<button class="rm">×</button>` : ""}
+    </div>`,
+          )
+          .join("");
+        return `<div class="panel">
+    ${lines}
+    <button class="addline">＋ Tilføj projektlinje</button>
+    <div class="daybar">${F("Pause", d.brk, "t")}<span class="credit">Timer <b>${d.worked}</b></span>
+      ${F("Note", d.segs[0].note, "w-grow")}
+      <div class="acts"><button>Del dag</button><button>Historie</button><button>Slet dag</button></div></div>
+  </div>`;
+      }
+
+      function sheet() {
+        const html = days.map(row).join("");
+        return `<div class="sheet">${band()}${html}</div>`;
+      }
+      function band() {
+        return `<div class="wk"><b>Uge 49 · 1.–6. dec</b><span class="sum">
+    <span>Arbejdet 104:30</span><span>Norm 163:30</span>
+    <span>Balance <span class="bal">−14:00</span></span></span></div>`;
+      }
+
+      /* ── tab 1: interactive month ────────────────────────────── */
+      const f1 = document.getElementById("f1"),
+        s1 = document.getElementById("s1"),
+        cap = document.getElementById("wcap");
+      function draw1(w) {
+        const scale = Math.min(1, 940 / w);
+        s1.style.transform = `scale(${scale})`;
+        s1.style.width = w + "px";
+        s1.innerHTML = sheet();
+        s1.querySelectorAll("[data-day]").forEach((el) =>
+          el.addEventListener("click", (e) => {
+            if (e.target.closest("[data-log]")) return;
+            const key = el.dataset.day;
+            if (!document.getElementById("multi").checked) open.clear();
+            open.has(key) ? open.delete(key) : open.add(key);
+            draw1(w);
+          }),
+        );
+        f1.style.height = s1.firstChild.offsetHeight * scale + "px";
+        cap.textContent = `${w} px · vist ved ${Math.round(scale * 100)} %`;
+      }
+      document.querySelectorAll("#wbar button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll("#wbar button")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          draw1(Number(b.dataset.w));
+        }),
+      );
+      document
+        .getElementById("multi")
+        .addEventListener("change", () =>
+          draw1(Number(document.querySelector("#wbar button[aria-pressed='true']").dataset.w)),
+        );
+
+      /* ── tab 2: three summary variants ───────────────────────── */
+      const small = [
+        {
+          date: "Tir 1. dec",
+          worked: "7:30",
+          span: "08:00–16:00",
+          brk: "0:30",
+          proj: "Fjord portal",
+          task: "Udvikling",
+          bal: "+0:30",
+        },
+        {
+          date: "Ons 2. dec",
+          worked: "7:30",
+          span: "08:00–12:00 …",
+          brk: "0:30",
+          proj: "Fjord portal",
+          task: "Udvikling",
+          bal: "+0:30",
+          lines: 2,
+        },
+        { date: "Tor 3. dec", absence: { kind: "Ferie", credit: "7:30" }, bal: "0:00" },
+      ];
+      const A = (
+        r,
+      ) => `<div class="row" style="cursor:default"><span class="chev">▶</span><span class="date">${r.date}</span>
+  <span class="type">${r.absence ? "Ferie" : "Arbejde"}</span>
+  <span class="span">${r.absence ? "Hel dag" : r.span}</span>
+  <span class="proj">${r.absence ? "Juleferie" : r.proj + " " + (r.lines ? `<span class="dim">· ${r.lines} linjer</span>` : `<span class="dim">· ${r.task}</span>`)}</span>
+  <span class="hours">${r.absence ? r.absence.credit : r.worked}</span><span class="menu">⋯</span></div>`;
+      const B = (
+        r,
+      ) => `<div class="row" style="cursor:default;grid-template-columns:22px 122px 74px minmax(0,1fr) 62px 26px">
+  <span class="chev">▶</span><span class="date">${r.date}</span>
+  <span class="type">${r.absence ? "Ferie" : "Arbejde"}</span>
+  <span class="proj">${r.absence ? "Juleferie" : r.proj}</span>
+  <span class="hours">${r.absence ? r.absence.credit : r.worked}</span><span class="menu">⋯</span></div>`;
+      const C2 = (
+        r,
+      ) => `<div class="row" style="cursor:default;grid-template-columns:22px 122px 74px minmax(0,1fr) 62px 62px 26px">
+  <span class="chev">▶</span><span class="date">${r.date}</span>
+  <span class="type">${r.absence ? "Ferie" : "Arbejde"}</span>
+  <span class="proj">${r.absence ? "Juleferie" : r.proj + " <span class='dim'>· " + r.task + "</span>"}</span>
+  <span class="hours">${r.absence ? r.absence.credit : r.worked}</span>
+  <span class="hours" style="font-weight:400;color:${r.bal.startsWith("−") ? "var(--ui-danger)" : "var(--ui-muted)"}">${r.bal}</span>
+  <span class="menu">⋯</span></div>`;
+
+      function rowForced(d) {
+        const had = open.has(d.date);
+        open.add(d.date);
+        const html = row(d);
+        if (!had) open.delete(d.date);
+        return html;
+      }
+      document.getElementById("s3").innerHTML =
+        `<div class="sheet">${[days[0], days[1], days[2], days[3]].map(rowForced).join("")}</div>`;
+
+      const s2 = document.getElementById("s2");
+      s2.innerHTML = `
+  <div class="variantlbl">A · tid · pause · projekt · opgave · timer — mest information, stadig én linje</div>
+  <div class="sheet">${band()}${small.map(A).join("")}</div>
+  <div class="variantlbl">B · kun projekt og timer — roligst, men man skal åbne for at se tidspunktet</div>
+  <div class="sheet">${band()}${small.map(B).join("")}</div>
+  <div class="variantlbl">C · som A plus dagens balance — lægger regnestykket på hver række</div>
+  <div class="sheet">${band()}${small.map(C2).join("")}</div>`;
+
+      /* tabs */
+      document.querySelectorAll(".tabbar button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll(".tabbar button")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          ["m", "d", "s"].forEach(
+            (k) => (document.getElementById("p-" + k).hidden = k !== b.dataset.tab),
+          );
+          if (b.dataset.tab === "m")
+            draw1(Number(document.querySelector("#wbar button[aria-pressed='true']").dataset.w));
+        }),
+      );
+      draw1(1366);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <title>tid · redigerbar række + udvidelse — PROTOTYPE v3</title>
+    <style>
+      :root {
+        --ui-surface: var(--card, #fff);
+        --ui-fg: var(--foreground, #0f1a24);
+        --ui-muted: var(--muted-foreground, #5a6a7a);
+        --ui-border: var(--border, #d6dee7);
+        --ui-accent: var(--accent, #0f766e);
+        --ui-danger: #b42318;
+        --ui-radius: 8px;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      .proto {
+        font-size: 13px;
+        color: var(--ui-fg);
+        line-height: 1.35;
+      }
+      .proto h1 {
+        font-size: 15px;
+        margin: 0 0 4px;
+      }
+      .sub {
+        color: var(--ui-muted);
+        font-size: 12px;
+        margin: 0 0 10px;
+        max-width: 84ch;
+      }
+      .tabbar {
+        display: flex;
+        gap: 6px;
+        margin: 0 0 10px;
+        flex-wrap: wrap;
+      }
+      .proto button {
+        font: inherit;
+        font-size: 12px;
+        padding: 2px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+        border: 1px solid var(--ui-border);
+        background: transparent;
+        color: var(--ui-muted);
+      }
+      .proto button[aria-pressed="true"] {
+        border-color: var(--ui-accent);
+        color: var(--ui-accent);
+        font-weight: 600;
+      }
+      .toolbar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin: 0 0 8px;
+        flex-wrap: wrap;
+      }
+      .meter {
+        font-size: 11px;
+        color: var(--ui-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .frame {
+        overflow: hidden;
+      }
+      .scaler {
+        transform-origin: top left;
+      }
+      .panel[hidden] {
+        display: none;
+      }
+
+      .sheet {
+        container-type: inline-size;
+        container-name: sheet;
+        background: var(--ui-surface);
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius);
+        overflow: hidden;
+      }
+      .wk {
+        background: color-mix(in srgb, var(--ui-accent) 9%, transparent);
+        border-bottom: 1px solid var(--ui-border);
+        font-size: 12px;
+        padding: 4px 8px;
+        display: flex;
+        gap: 14px;
+        align-items: baseline;
+      }
+      .wk b {
+        font-weight: 600;
+      }
+      .wk .sum {
+        margin-left: auto;
+        display: flex;
+        gap: 16px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ui-muted);
+      }
+      .wk .bal {
+        color: var(--ui-danger);
+        font-weight: 600;
+      }
+
+      .row {
+        display: grid;
+        align-items: center;
+        gap: 2px;
+        padding: 0 8px 0 2px;
+        min-height: 36px;
+        border-bottom: 1px solid var(--ui-border);
+      }
+      .row {
+        grid-template-columns: 20px 118px 84px 56px 56px minmax(110px, 1fr) 54px 24px;
+      }
+      .row.abs {
+        grid-template-columns: 20px 118px 84px 88px minmax(0, 1fr) 54px 24px;
+      }
+      .sheet.max .row.work {
+        grid-template-columns: 20px 110px 78px 56px 56px 132px 104px minmax(90px, 1fr) 54px 24px;
+      }
+      .row:hover {
+        background: color-mix(in srgb, var(--ui-accent) 5%, transparent);
+      }
+      .row.open {
+        background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+        border-bottom-color: transparent;
+      }
+      .row.today {
+        box-shadow: inset 3px 0 0 var(--ui-accent);
+      }
+      .row > * {
+        min-width: 0;
+      }
+      .chev {
+        color: var(--ui-muted);
+        font-size: 10px;
+        text-align: center;
+        cursor: pointer;
+        transition: transform 0.12s;
+      }
+      .row.open .chev {
+        transform: rotate(90deg);
+      }
+      .datecell {
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+      }
+      .row.today .datecell {
+        font-weight: 700;
+      }
+      .badge {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        background: var(--ui-accent);
+        color: #fff;
+        border-radius: 4px;
+        padding: 1px 4px;
+        margin-left: 5px;
+        font-weight: 600;
+      }
+      .hours {
+        text-align: right;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        padding-right: 2px;
+      }
+      .menu {
+        color: var(--ui-muted);
+        text-align: center;
+        cursor: pointer;
+      }
+      .plain {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--ui-fg);
+      }
+      .plain.dim {
+        color: var(--ui-muted);
+      }
+
+      .cell {
+        font: inherit;
+        font-size: 12px;
+        height: 26px;
+        min-width: 0;
+        width: 100%;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        color: inherit;
+        padding: 0 4px;
+        appearance: none;
+        transition:
+          border-color 0.1s,
+          background 0.1s;
+      }
+      .cell:hover {
+        border-color: var(--ui-border);
+      }
+      .cell:focus {
+        outline: 2px solid var(--ui-accent);
+        outline-offset: 0;
+        background: var(--ui-surface);
+      }
+      input.cell.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      select.cell {
+        cursor: pointer;
+        background-image: none;
+        padding-right: 2px;
+      }
+
+      .thinrow {
+        display: grid;
+        grid-template-columns: 20px 118px 1fr;
+        gap: 2px;
+        padding: 0 8px 0 2px;
+        min-height: 26px;
+        align-items: center;
+        background: color-mix(in srgb, var(--ui-muted) 7%, transparent);
+        border-bottom: 1px solid var(--ui-border);
+        font-size: 12px;
+        color: var(--ui-muted);
+      }
+      .logbtn {
+        font-size: 12px;
+        color: var(--ui-accent);
+        font-weight: 500;
+        background: none;
+        border: 0;
+        padding: 0 4px;
+        cursor: pointer;
+        border-radius: 4px;
+        height: 24px;
+      }
+      .logbtn:hover {
+        background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+      }
+
+      .pane {
+        background: var(--ui-surface);
+        border-bottom: 1px solid var(--ui-border);
+        padding: 8px 10px 10px 26px;
+        box-shadow: inset 3px 0 0 var(--ui-accent);
+      }
+      .line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        align-items: flex-end;
+        padding: 3px 0;
+      }
+      .line .ln {
+        width: 16px;
+        font-size: 10px;
+        color: var(--ui-muted);
+        padding-bottom: 7px;
+        text-align: right;
+        flex: 0 0 16px;
+      }
+      .f {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .f > span {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ui-muted);
+      }
+      .f input,
+      .f select {
+        font: inherit;
+        font-size: 12px;
+        height: 24px;
+        padding: 0 5px;
+        border-radius: 5px;
+        border: 1px solid var(--ui-border);
+        background: var(--ui-surface);
+        color: var(--ui-fg);
+      }
+      .f input:focus,
+      .f select:focus {
+        outline: 2px solid var(--ui-accent);
+        outline-offset: 1px;
+      }
+      .f.t input {
+        width: 62px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .f.sel select {
+        width: 132px;
+      }
+      .w-grow {
+        flex: 1 1 170px;
+      }
+      .rm {
+        background: none;
+        border: 0;
+        color: var(--ui-muted);
+        cursor: pointer;
+        font-size: 13px;
+        padding: 0 4px 6px;
+      }
+      .addline {
+        background: none;
+        border: 1px dashed var(--ui-border);
+        border-radius: 5px;
+        color: var(--ui-muted);
+        font-size: 12px;
+        padding: 3px 8px;
+        margin: 4px 0 6px 26px;
+        cursor: pointer;
+      }
+      .daybar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        align-items: flex-end;
+        border-top: 1px dashed color-mix(in srgb, var(--ui-border) 70%, transparent);
+        padding-top: 6px;
+        margin-left: 18px;
+      }
+      .acts {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .acts button {
+        font-size: 11px;
+        padding: 3px 8px;
+      }
+      .absrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: flex-end;
+        padding: 2px 0 6px 18px;
+      }
+      .credit {
+        font-size: 12px;
+        color: var(--ui-muted);
+        padding-bottom: 6px;
+      }
+      .credit b {
+        color: var(--ui-fg);
+        font-variant-numeric: tabular-nums;
+      }
+      .variantlbl {
+        font-size: 11px;
+        color: var(--ui-muted);
+        margin: 12px 0 3px;
+      }
+      .variantlbl b {
+        color: var(--ui-fg);
+      }
+      .hint {
+        font-size: 11px;
+        color: var(--ui-muted);
+        margin: 8px 0 0;
+      }
+
+      @container sheet (max-width: 900px) {
+        .sheet.max .row.work {
+          grid-template-columns: 20px 104px 74px 54px 54px minmax(90px, 1fr) 54px 24px;
+        }
+        .sheet.max .c-task,
+        .sheet.max .c-note {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto">
+      <h1>Redigerbar række + udvidelse — prototype v3</h1>
+      <p class="sub">
+        <b>PROTOTYPE, smid væk.</b> Dagligdagens felter tastes direkte på linjen (type, tider,
+        projekt); alt det sjældne — pause, opgave, sted, transport, note, den anden projektlinje —
+        bor i panelet. Klik på datoen eller pilen for at åbne; felterne stopper klikket, så en
+        tasting ikke åbner dagen.
+      </p>
+
+      <div class="tabbar">
+        <button data-tab="m" aria-pressed="true">Måneden</button>
+        <button data-tab="f">Hvilke felter er redigerbare?</button>
+        <button data-tab="d">De fire slags dage, åbne</button>
+      </div>
+
+      <div class="panel" id="p-m">
+        <div class="toolbar">
+          <span class="meter">feltsæt:</span>
+          <button data-set="min">minimal</button>
+          <button data-set="std" aria-pressed="true">standard</button>
+          <button data-set="max">maksimal</button>
+          <span class="meter" style="margin-left: 14px">vindue:</span>
+          <button data-w="1366" aria-pressed="true">1366</button>
+          <button data-w="1100">1100</button>
+          <button data-w="900">900</button>
+          <span class="meter" id="wcap"></span>
+          <label
+            class="meter"
+            style="margin-left: 12px; display: flex; gap: 4px; align-items: center"
+          >
+            <input type="checkbox" id="multi" /> flere dage åbne
+          </label>
+        </div>
+        <div class="frame" id="f1"><div class="scaler" id="s1"></div></div>
+        <p class="hint" id="hint"></p>
+      </div>
+
+      <div class="panel" id="p-f" hidden>
+        <div class="sub" style="margin-bottom: 2px">
+          Samme dag, tre feltsæt. Det der kan tastes på linjen får en stille ramme ved hover; resten
+          står som tekst indtil dagen åbnes.
+        </div>
+        <div id="s2"></div>
+      </div>
+
+      <div class="panel" id="p-d" hidden>
+        <div class="sub" style="margin-bottom: 8px">
+          De fire tilstande, alle åbne: almindelig dag, to projektlinjer, fraværsdag, tom dag.
+        </div>
+        <div id="s3"></div>
+      </div>
+    </div>
+
+    <script>
+      const TODAY = "Fre 4. dec";
+      const TYPE_OPTS = ["Arbejde", "Ferie", "Syg", "Særlig dag", "Afspadsering"];
+      const PROJ_OPTS = ["Fjord portal", "Data platform", "Internt"];
+      const TASK_OPTS = ["Udvikling", "Møde", "Ingen opgave"];
+
+      const days = [
+        {
+          date: "Tir 1. dec",
+          worked: "7:30",
+          brk: "0:30",
+          segs: [
+            {
+              start: "08:00",
+              end: "16:00",
+              proj: "Fjord portal",
+              task: "Udvikling",
+              place: "Hovedkontoret",
+              trans: "Cykel",
+              km: "",
+              note: "Sprint 49",
+            },
+          ],
+        },
+        {
+          date: "Ons 2. dec",
+          worked: "7:30",
+          brk: "0:30",
+          segs: [
+            {
+              start: "08:00",
+              end: "12:00",
+              proj: "Fjord portal",
+              task: "Udvikling",
+              place: "Hjemme",
+              trans: "—",
+              km: "",
+              note: "",
+            },
+            {
+              start: "12:30",
+              end: "16:30",
+              proj: "Data platform",
+              task: "Møde",
+              place: "Hovedkontoret",
+              trans: "Kørte selv",
+              km: "46",
+              note: "Sprint review",
+            },
+          ],
+        },
+        {
+          date: "Tor 3. dec",
+          absence: { kind: "Ferie", frac: "Hel dag", credit: "7:30", reason: "Juleferie" },
+        },
+        { date: TODAY, empty: true },
+        { date: "Lør 5. dec", thin: "Weekend" },
+        { date: "Søn 6. dec", thin: "Weekend" },
+      ];
+      const open = new Set(["Tir 1. dec"]);
+      let SET = "std";
+
+      const area = (cls, val) => `<span class="plain ${cls}">${val}</span>`;
+      function typeCell(d) {
+        const cur = d.absence ? d.absence.kind : "Arbejde";
+        if (SET === "min" || d.empty) return area("dim", d.empty ? "" : cur);
+        return `<select class="cell" data-stop><option>${cur}</option>${TYPE_OPTS.filter(
+          (o) => o !== cur,
+        )
+          .map((o) => `<option>${o}</option>`)
+          .join("")}</select>`;
+      }
+
+      function workedRow(d) {
+        const s0 = d.segs[0],
+          multi = d.segs.length > 1;
+        const projCell =
+          SET === "min"
+            ? area(
+                "",
+                `${s0.proj}${multi ? ` <span class="dim">· ${d.segs.length} linjer</span>` : ` <span class="dim">· ${s0.task}</span>`}`,
+              )
+            : `<select class="cell" data-stop><option>${s0.proj}</option>${PROJ_OPTS.filter(
+                (p) => p !== s0.proj,
+              )
+                .map((p) => `<option>${p}</option>`)
+                .join("")}</select>`;
+        const taskCell =
+          SET !== "max"
+            ? ""
+            : `<select class="cell c-task" data-stop><option>${s0.task}</option>${TASK_OPTS.filter(
+                (t) => t !== s0.task,
+              )
+                .map((t) => `<option>${t}</option>`)
+                .join("")}</select>`;
+        const noteCell =
+          SET !== "max"
+            ? ""
+            : `<input class="cell c-note" data-stop value="${s0.note}" placeholder="Note…">`;
+        return `
+    <span class="chev">▶</span>
+    <span class="datecell">${d.date}${d.date === TODAY ? '<span class="badge">i dag</span>' : ""}</span>
+    ${typeCell(d)}
+    <input class="cell num" data-stop value="${s0.start}">
+    <input class="cell num" data-stop value="${s0.end}">
+    ${projCell}${taskCell}${noteCell}
+    <span class="hours">${d.worked}</span>
+    <span class="menu" data-stop>⋯</span>`;
+      }
+
+      function absenceRow(d) {
+        const fracCell =
+          SET === "min"
+            ? area("dim", d.absence.frac)
+            : `<select class="cell" data-stop><option>${d.absence.frac}</option><option>Halv dag</option><option>Kvart dag</option></select>`;
+        const reasonCell =
+          SET === "max"
+            ? `<input class="cell" data-stop value="${d.absence.reason}" placeholder="Begrundelse…">`
+            : "";
+        const reasonPlain = SET === "max" ? "" : area("dim", d.absence.reason);
+        return `
+    <span class="chev">▶</span>
+    <span class="datecell">${d.date}</span>
+    ${typeCell(d)}
+    ${fracCell}${reasonCell}${reasonPlain}
+    <span class="hours">${d.absence.credit}</span>
+    <span class="menu" data-stop>⋯</span>`;
+      }
+
+      function emptyRow(d) {
+        return `
+    <span class="chev">▶</span>
+    <span class="datecell">${d.date}<span class="badge">i dag</span></span>
+    <span class="plain dim"></span>
+    <input class="cell num" data-stop value="08:00">
+    <input class="cell num" data-stop value="16:00">
+    <span class="plain"><button class="logbtn" data-log="${d.date}">＋ Log 08:00–16:00</button></span>
+    <span class="hours">—</span>
+    <span class="menu" data-stop>⋯</span>`;
+      }
+
+      const thinRow = (d) =>
+        `<div class="thinrow"><span></span><span>${d.date}</span><span>${d.thin}</span></div>`;
+
+      function row(d) {
+        if (d.thin) return thinRow(d);
+        const isOpen = open.has(d.date);
+        const kind = d.absence ? "abs" : d.empty ? "empty" : "work";
+        const cls = `row ${kind}${isOpen ? " open" : ""}${d.date === TODAY ? " today" : ""}`;
+        const body = d.absence ? absenceRow(d) : d.empty ? emptyRow(d) : workedRow(d);
+        return `<div class="${cls}" data-day="${d.date}">${body}</div>${isOpen ? pane(d) : ""}`;
+      }
+
+      const F = (label, value, cls = "", w = "") =>
+        `<label class="f ${cls}"><span>${label}</span><input value="${value}" ${w ? `style="width:${w}"` : ""}></label>`;
+      const S = (label, value, opts) =>
+        `<label class="f sel"><span>${label}</span><select>${[
+          value,
+          ...opts.filter((o) => o !== value),
+        ]
+          .map((o) => `<option>${o}</option>`)
+          .join("")}</select></label>`;
+
+      function pane(d) {
+        if (d.empty)
+          return `<div class="pane">
+    <div class="line"><span class="ln"></span>${F("Start", "08:00", "t")}${F("Slut", "16:00", "t")}${F("Pause", "0:30", "t")}
+      <span class="credit">Timer <b>7:30</b></span></div>
+    <div class="line"><span class="ln">1</span>${S("Projekt", "Fjord portal", PROJ_OPTS)}${S("Opgave", "Udvikling", TASK_OPTS)}
+      ${S("Sted", "Hovedkontoret", ["Hjemme", "Kontoret Ø"])}${S("Transport", "—", ["Cykel", "Kørte selv", "Kollegas bil"])}</div>
+    <button class="addline">＋ Tilføj projektlinje</button>
+    <div class="daybar">${F("Note", "", "w-grow")}<div class="acts"><button>Del dag</button><button>Historie</button></div></div>
+  </div>`;
+        if (d.absence)
+          return `<div class="pane">
+    <div class="absrow">${S("Omfang", d.absence.frac, ["Halv dag", "Kvart dag"])}
+      ${S("Type", d.absence.kind, TYPE_OPTS.slice(0, 4))}<span class="credit">Kredit <b>${d.absence.credit}</b></span></div>
+    <div class="line"><span class="ln"></span>${F("Begrundelse", d.absence.reason, "w-grow")}</div>
+    <div class="daybar"><div class="acts"><button>Historie</button><button>Slet dag</button></div></div>
+  </div>`;
+        const lines = d.segs
+          .map(
+            (s, i) => `
+    <div class="line"><span class="ln">${i + 1}</span>${F("Start", s.start, "t")}${F("Slut", s.end, "t")}
+      ${S("Projekt", s.proj, PROJ_OPTS)}${S("Opgave", s.task, TASK_OPTS)}${S("Sted", s.place, ["Hjemme", "Kontoret Ø"])}
+      ${S("Transport", s.trans, ["Cykel", "Kørte selv", "Kollegas bil"])}${s.km ? F("km", s.km, "t") : ""}
+      ${d.segs.length > 1 ? `<button class="rm" data-stop>×</button>` : ""}</div>`,
+          )
+          .join("");
+        return `<div class="pane">${lines}
+    <button class="addline">＋ Tilføj projektlinje</button>
+    <div class="daybar">${F("Pause", d.brk, "t")}<span class="credit">Timer <b>${d.worked}</b></span>
+      ${F("Note", d.segs[0].note, "w-grow")}
+      <div class="acts"><button>Del dag</button><button>Historie</button><button>Slet dag</button></div></div>
+  </div>`;
+      }
+
+      const band = () => `<div class="wk"><b>Uge 49 · 1.–6. dec</b><span class="sum">
+    <span>Arbejdet 104:30</span><span>Norm 163:30</span>
+    <span>Balance <span class="bal">−14:00</span></span></span></div>`;
+
+      const sheet = () => `<div class="sheet ${SET}">${band()}${days.map(row).join("")}</div>`;
+
+      const f1 = document.getElementById("f1"),
+        s1 = document.getElementById("s1"),
+        cap = document.getElementById("wcap");
+      const hint = document.getElementById("hint");
+      const HINTS = {
+        min: "minimal: kun start og slut kan tastes på linjen; alt andet kræver et klik på datoen.",
+        std: "standard: type, start, slut og projekt på linjen — det man rører hver dag. Resten i panelet.",
+        max: "maksimal: også opgave og note på linjen; under 900 px skjules de to felter og bliver panel-felter.",
+      };
+      function draw1(w) {
+        const scale = Math.min(1, 940 / w);
+        s1.style.transform = `scale(${scale})`;
+        s1.style.width = w + "px";
+        s1.innerHTML = sheet();
+        s1.querySelectorAll(".row").forEach((el) =>
+          el.addEventListener("click", (e) => {
+            if (e.target.closest("[data-stop]")) return;
+            const key = el.dataset.day;
+            if (!document.getElementById("multi").checked) open.clear();
+            open.has(key) ? open.delete(key) : open.add(key);
+            draw1(w);
+          }),
+        );
+        s1.querySelectorAll(".cell").forEach((el) =>
+          el.addEventListener("mousedown", (e) => e.stopPropagation()),
+        );
+        f1.style.height = s1.firstChild.offsetHeight * scale + "px";
+        cap.textContent = `${w} px · vist ved ${Math.round(scale * 100)} %`;
+        hint.textContent = HINTS[SET];
+      }
+      document.querySelectorAll("[data-w]").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll("[data-w]")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          draw1(Number(b.dataset.w));
+        }),
+      );
+      document.querySelectorAll("[data-set]").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll("[data-set]")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          SET = b.dataset.set;
+          draw1(Number(document.querySelector("[data-w][aria-pressed='true']").dataset.w));
+          draw2();
+        }),
+      );
+      document
+        .getElementById("multi")
+        .addEventListener("change", () =>
+          draw1(Number(document.querySelector("[data-w][aria-pressed='true']").dataset.w)),
+        );
+
+      const s2 = document.getElementById("s2");
+      function draw2() {
+        const saved = SET;
+        const one = (d, set) => {
+          SET = set;
+          const html = `<div class="sheet ${set}">${band()}${row(d)}</div>`;
+          SET = saved;
+          return html;
+        };
+        s2.innerHTML =
+          `<div class="variantlbl"><b>Minimal</b> — kun tiderne</div>` +
+          one(days[0], "min") +
+          `<div class="variantlbl"><b>Standard</b> — type · tider · projekt</div>` +
+          one(days[0], "std") +
+          `<div class="variantlbl"><b>Maksimal</b> — også opgave og note (under 900 px falder den tilbage til standard)</div>` +
+          one(days[0], "max");
+      }
+
+      function rowForced(d) {
+        const had = open.has(d.date);
+        open.add(d.date);
+        const html = row(d);
+        if (!had) open.delete(d.date);
+        return html;
+      }
+      const s3 = document.getElementById("s3");
+      function draw3() {
+        s3.innerHTML = `<div class="sheet ${SET}">${[days[0], days[1], days[2], days[3]].map(rowForced).join("")}</div>`;
+      }
+
+      document.querySelectorAll(".tabbar button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll(".tabbar button")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          ["m", "f", "d"].forEach(
+            (k) => (document.getElementById("p-" + k).hidden = k !== b.dataset.tab),
+          );
+          if (b.dataset.tab === "m")
+            draw1(Number(document.querySelector("[data-w][aria-pressed='true']").dataset.w));
+          if (b.dataset.tab === "d") draw3();
+        }),
+      );
+      draw1(1366);
+      draw2();
+      draw3();
+    </script>
+  </body>
+</html>

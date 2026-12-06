@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <title>tid · månedsgrid — PROTOTYPE</title>
+    <style>
+      :root {
+        --ui-surface: var(--card, #fff);
+        --ui-fg: var(--foreground, #0f1a24);
+        --ui-muted: var(--muted-foreground, #5a6a7a);
+        --ui-border: var(--border, #d6dee7);
+        --ui-accent: var(--accent, #0f766e);
+        --ui-danger: #b42318;
+        --ui-radius: 8px;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      .proto {
+        font-size: 13px;
+        color: var(--ui-fg);
+        line-height: 1.35;
+      }
+      .proto h1 {
+        font-size: 15px;
+        margin: 0 0 4px;
+      }
+      .proto h2 {
+        font-size: 13px;
+        margin: 0 0 2px;
+      }
+      .proto .q {
+        color: var(--ui-accent);
+        font-weight: 600;
+      }
+      .proto .sub {
+        color: var(--ui-muted);
+        font-size: 12px;
+        margin: 0 0 8px;
+        max-width: 82ch;
+      }
+      .proto section {
+        margin: 0 0 14px;
+      }
+      .proto .toolbar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin: 0 0 6px;
+        flex-wrap: wrap;
+      }
+      .proto button {
+        font: inherit;
+        font-size: 12px;
+        padding: 2px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+        border: 1px solid var(--ui-border);
+        background: transparent;
+        color: var(--ui-muted);
+      }
+      .proto button[aria-pressed="true"] {
+        border-color: var(--ui-accent);
+        color: var(--ui-accent);
+        font-weight: 600;
+      }
+      .proto .tabbar {
+        display: flex;
+        gap: 6px;
+        margin: 0 0 12px;
+      }
+      .proto .tabbar button {
+        font-size: 12px;
+        padding: 4px 12px;
+      }
+      .proto .frame {
+        overflow: hidden;
+      }
+      .proto .scaler {
+        transform-origin: top left;
+      }
+      .meter {
+        font-size: 11px;
+        color: var(--ui-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .panel[hidden] {
+        display: none;
+      }
+
+      /* ── grid ─────────────────────────────────────────────── */
+      .gridbox {
+        --c13: 126px 38px 82px 96px 96px 88px 78px 170px 140px 118px 140px minmax(140px, 1fr) 36px;
+        --c1: 116px 36px 82px 1fr 86px 86px;
+        --c2: 166px 138px 114px 138px 1fr 34px;
+        container-type: inline-size;
+        container-name: grid;
+        background: var(--ui-surface);
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius);
+        overflow: hidden;
+      }
+      .hd,
+      .day {
+        display: grid;
+        grid-template-columns: var(--c13);
+        align-items: center;
+      }
+      .hd {
+        font-size: 10px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--ui-muted);
+        border-bottom: 1px solid var(--ui-border);
+        min-height: 24px;
+      }
+      .hd span {
+        padding: 0 6px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .hd .h1,
+      .hd .h2,
+      .day .b1,
+      .day .b2 {
+        display: contents;
+      }
+      .day {
+        border-bottom: 1px solid var(--ui-border);
+        min-height: 32px;
+      }
+      .c {
+        padding: 2px 6px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .date {
+        font-weight: 500;
+      }
+      .muted {
+        color: var(--ui-muted);
+      }
+      .type {
+        color: var(--ui-muted);
+      }
+      .hours {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        padding-right: 8px;
+      }
+      .act {
+        display: flex;
+        justify-content: flex-end;
+        gap: 2px;
+        color: var(--ui-muted);
+        padding-right: 6px;
+      }
+      .narrow-only {
+        display: none;
+      }
+      .day.today {
+        box-shadow: inset 3px 0 0 var(--ui-accent);
+      }
+      .day.today .date {
+        font-weight: 700;
+      }
+      .wk {
+        background: color-mix(in srgb, var(--ui-accent) 9%, transparent);
+        border-bottom: 1px solid var(--ui-border);
+        font-size: 12px;
+        padding: 3px 6px;
+        display: flex;
+        gap: 14px;
+        align-items: baseline;
+      }
+      .wk b {
+        font-weight: 600;
+      }
+      .wk .sum {
+        margin-left: auto;
+        display: flex;
+        gap: 14px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ui-muted);
+      }
+      .wk .bal {
+        color: var(--ui-danger);
+        font-weight: 600;
+      }
+
+      @container grid (max-width: 1347px) {
+        .day {
+          display: block;
+          min-height: 0;
+        }
+        .hd {
+          display: block;
+        }
+        .hd .h1 {
+          display: grid;
+          grid-template-columns: var(--c1);
+        }
+        .hd .h2 {
+          display: grid;
+          grid-template-columns: var(--c2);
+          border-top: 1px dashed color-mix(in srgb, var(--ui-border) 80%, transparent);
+        }
+        .day .b1 {
+          display: grid;
+          grid-template-columns: var(--c1);
+          align-items: center;
+          min-height: 30px;
+        }
+        .day .b2 {
+          display: grid;
+          grid-template-columns: var(--c2);
+          align-items: center;
+          min-height: 29px;
+          border-top: 1px dashed color-mix(in srgb, var(--ui-border) 80%, transparent);
+        }
+        .day .b2 .c.muted {
+          color: var(--ui-fg);
+          opacity: 0.85;
+        }
+        .wide-only {
+          display: none;
+        }
+        .narrow-only {
+          display: block;
+        }
+        .abs {
+          grid-column: span 3 !important;
+        }
+        .log {
+          grid-column: span 2 !important;
+        }
+      }
+
+      /* variant B — natural flow */
+      .flow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        border-bottom: 1px solid var(--ui-border);
+        padding: 1px 0;
+      }
+      .flow .c {
+        padding: 2px 6px;
+        white-space: nowrap;
+        flex: 0 0 auto;
+      }
+      .flow .date {
+        font-weight: 500;
+        flex: 0 0 116px;
+      }
+      .flow .hours {
+        flex: 0 0 60px;
+      }
+      .flow .note {
+        flex: 1 1 170px;
+        min-width: 170px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .flow .proj {
+        min-width: 150px;
+      }
+      .flow .task {
+        min-width: 118px;
+      }
+      .flow .place {
+        min-width: 112px;
+      }
+      .flow .trans {
+        min-width: 124px;
+      }
+      .flow .head {
+        padding: 4px 6px;
+        border-bottom: 1px solid var(--ui-border);
+        font-size: 10px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--ui-muted);
+      }
+
+      /* variant C — labelled second band */
+      .lab .day {
+        display: block;
+        min-height: 0;
+      }
+      .lab .day .b1 {
+        display: grid;
+        grid-template-columns: var(--c1);
+        align-items: center;
+        min-height: 30px;
+      }
+      .lab .day .b2 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr) 1.4fr 34px;
+        gap: 0 12px;
+        padding: 1px 8px 6px 116px;
+      }
+      .lab .lbl {
+        display: block;
+        font-size: 9px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ui-muted);
+      }
+      .lab .val {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Q3 panes */
+      .paneWrap {
+        overflow: hidden;
+        margin: 0 0 8px;
+      }
+      .paneWrap h3 {
+        font-size: 10px;
+        margin: 0 0 4px;
+        color: var(--ui-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .pane {
+        transform-origin: top left;
+        border: 1px dashed var(--ui-border);
+        border-radius: 8px;
+        padding: 5px;
+        overflow: hidden;
+      }
+      .paneA .gridbox {
+        width: 100%;
+      }
+      .clip {
+        width: 100%;
+        overflow: hidden;
+      }
+      .paneB .gridbox {
+        width: 1440px;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--ui-accent);
+        margin: 0 0 8px;
+      }
+      .legend {
+        font-size: 11px;
+        color: var(--ui-muted);
+        margin: 2px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto">
+      <h1>Månedsgrid — prototype</h1>
+      <p class="sub">
+        <b>PROTOTYPE, smid væk.</b> Kolonnerne er sat i hånden ud fra de målte min-content-tal.
+        Indhold: december 2026, uge 49 er en delvis uge (ticket 07). Skift mellem de tre spørgsmål
+        herunder.
+      </p>
+
+      <div class="tabbar">
+        <button data-tab="q1" aria-pressed="true">Q1 · bredder</button>
+        <button data-tab="q2">Q2 · hvor knækker den</button>
+        <button data-tab="q3">Q3 · trigger</button>
+      </div>
+
+      <div class="panel" id="p-q1">
+        <h2><span class="q">Q1</span> — samme dag, fire bredder: hvornår knækker rækken?</h2>
+        <p class="sub">
+          Én markup, to tilstande. Over 1348&nbsp;px (= 1396&nbsp;px vindue): alle 13 kolonner på én
+          linje. Derunder smelter start og slut sammen til <b>08:00–16:00</b> og
+          projekt/opgave/sted/transport/note rykker ned på linje 2 — stadig med flugtende kolonner,
+          fordi knækket falder samme sted på alle dage. Intet scrolles, intet klippes.
+        </p>
+        <div class="toolbar" id="wbar">
+          <span class="meter">vis bredde:</span>
+          <button data-w="1600">1600</button><button data-w="1440">1440</button>
+          <button data-w="1366" aria-pressed="true">1366</button><button data-w="1280">1280</button>
+          <span class="meter" id="wcap"></span>
+        </div>
+        <div class="frame" id="f1"><div class="scaler" id="s1"></div></div>
+      </div>
+
+      <div class="panel" id="p-q2" hidden>
+        <h2><span class="q">Q2</span> — hvor skal linjen knække? Tre måder, samme 900&nbsp;px</h2>
+        <p class="sub">
+          A: fast søm — tid på linje 1, tildelingen på linje 2; kolonnerne flugter. B: fri
+          ombrydning — cellerne flyder og knækker hvor der er plads, så rækkerne ikke længere
+          flugter og en dag kan få tre linjer. C: mærkater på linje 2 — samme søm som A, men hver
+          værdi får en etiket, så rækken læses som et kort.
+        </p>
+        <div class="frame" id="f2"><div class="scaler" id="s2"></div></div>
+      </div>
+
+      <div class="panel" id="p-q3" hidden>
+        <h2><span class="q">Q3</span> — knækket følger panelets bredde, ikke vinduets</h2>
+        <p class="sub">
+          Træk i skyderen. Øverste rude spørger sin egen bredde (container query) og knækker.
+          Nederste spørger vinduet: vinduet er stadig 1440&nbsp;px bredt, så den bliver på én linje
+          og bliver klippet af ruden.
+        </p>
+        <div class="toolbar">
+          <span class="meter">rude-bredde: <b id="pwcap">1000</b> px</span>
+        </div>
+        <input type="range" id="pw" min="560" max="1230" value="1000" />
+        <div class="paneWrap">
+          <h3>container query · knækker med ruden</h3>
+          <div class="pane paneA" id="paneA"><div class="gridbox" id="gA"></div></div>
+        </div>
+        <div class="paneWrap">
+          <h3>media query på vinduet (1440) · knækker ikke, bliver klippet</h3>
+          <div class="pane paneB" id="paneB">
+            <div class="clip"><div class="gridbox" id="gB"></div></div>
+          </div>
+        </div>
+        <p class="legend">
+          Målt i den kørende app: tabel-minimum 1432&nbsp;px — Start og Slut er 124&nbsp;px hver,
+          fordi feltet er en native <code>input type=time</code>. Ved 1366 skjuler tabel-wrap
+          132&nbsp;px og Note er 50&nbsp;px bred.
+        </p>
+      </div>
+    </div>
+
+    <script>
+      const DAYS = [
+        {
+          date: "Tir 1. dec",
+          wk: "49",
+          type: "Arbejde",
+          start: "08:00",
+          end: "16:00",
+          brk: "0:30",
+          hours: "7:30",
+          proj: "Fjord portal",
+          task: "Udvikling",
+          place: "Hovedkontoret",
+          trans: "Cykel",
+          note: "Sprint 49",
+        },
+        {
+          date: "Ons 2. dec",
+          wk: "49",
+          type: "Arbejde",
+          start: "08:00",
+          end: "16:30",
+          brk: "0:30",
+          hours: "8:00",
+          proj: "Fjord portal",
+          task: "Udvikling",
+          place: "Hovedkontoret",
+          trans: "Kørte selv · 46 km",
+          note: "Møde om formiddagen",
+        },
+        { date: "Tor 3. dec", wk: "49", type: "Ferie", abs: "Hel dag · 7:30", note: "Juleferie" },
+        { date: "Fre 4. dec", wk: "49", empty: true, today: true },
+      ];
+
+      const HEAD1 = [
+        ["Dato"],
+        ["Uge"],
+        ["Type"],
+        ["Start", "wide-only"],
+        ["Slut", "wide-only"],
+        ["Tid", "narrow-only"],
+        ["Pause"],
+        ["Timer"],
+      ];
+      const HEAD2 = ["Projekt", "Opgave", "Sted", "Transport", "Note"];
+      const C = (cls, txt) => `<div class="c ${cls}">${txt}</div>`;
+
+      function headBanded() {
+        const h1 = HEAD1.map(([lbl, extra]) => `<span class="${extra || ""}">${lbl}</span>`).join(
+          "",
+        );
+        return `<div class="hd"><div class="h1">${h1}</div>
+    <div class="h2">${HEAD2.map((h) => `<span>${h}</span>`).join("")}<span></span></div></div>`;
+      }
+      const weekband = () => `<div class="wk"><b>Uge 49 · 1.–6. dec</b><span class="sum">
+  <span>Arbejdet 104:30</span><span>Norm 163:30</span><span>Balance <span class="bal">−14:00</span></span></span></div>`;
+
+      function row(d) {
+        const cls = `day${d.today ? " today" : ""}`;
+        if (d.abs)
+          return `<div class="${cls}"><div class="b1">
+      ${C("date", d.date)}${C("num muted", d.wk)}${C("type", d.type)}
+      <div class="c abs" style="grid-column:span 4">${d.abs}</div></div>
+      <div class="b2">${C("muted", "")}${C("muted", "")}${C("muted", "")}${C("muted", "")}${C("muted", d.note)}${C("act", "⋯")}</div></div>`;
+        if (d.empty)
+          return `<div class="${cls}"><div class="b1">
+      ${C("date", d.date)}${C("num muted", d.wk)}${C("type", "＋")}
+      <div class="c log muted" style="grid-column:span 2">＋ Log 08:00–16:00</div>
+      ${C("num muted", "")}${C("num muted", "—")}</div>
+      <div class="b2">${C("muted", "")}${C("muted", "")}${C("muted", "")}${C("muted", "")}${C("muted", "")}${C("act", "⋯")}</div></div>`;
+        return `<div class="${cls}"><div class="b1">
+      ${C("date", d.date)}${C("num muted", d.wk)}${C("type", d.type)}
+      ${C("num time wide-only", d.start)}${C("num time wide-only", d.end)}
+      ${C("num time narrow-only", `${d.start}–${d.end}`)}
+      ${C("num muted", d.brk)}${C("hours", d.hours)}</div>
+      <div class="b2">${C("", d.proj)}${C("muted", d.task)}${C("muted", d.place)}${C("muted", d.trans)}${C("muted", d.note)}${C("act", "⋯")}</div></div>`;
+      }
+
+      function rowFlow(d) {
+        const c = (cls, txt, max) =>
+          `<span class="c ${cls}"${max ? ` style="max-width:${max}px"` : ""}>${txt}</span>`;
+        if (d.abs)
+          return `<div class="flow">${c("date", d.date)}${c("muted", d.wk, 26)}${c("", d.type)}
+      ${c("muted", d.abs)}${c("muted", d.note, 220)}${c("", "⋯", 22)}</div>`;
+        if (d.empty)
+          return `<div class="flow">${c("date", d.date)}${c("muted", d.wk, 26)}${c("", "＋", 22)}
+      ${c("muted", "＋ Log 08:00–16:00")}${c("hours muted", "—")}${c("", "⋯", 22)}</div>`;
+        return `<div class="flow">${c("date", d.date)}${c("muted", d.wk, 26)}${c("", d.type)}
+      ${c("num", d.start)}${c("num", d.end)}${c("muted", d.brk)}${c("hours", d.hours)}
+      ${c("", "" + d.proj, 168)}${c("muted", "" + d.task, 132)}${c("muted", "" + d.place, 124)}
+      ${c("muted", "" + d.trans, 140)}<span class="c note muted">${d.note}</span>${c("", "⋯", 22)}</div>`;
+      }
+
+      function rowLab(d) {
+        if (!d.proj) return row(d);
+        const pair = (lbl, val) =>
+          `<div><span class="lbl">${lbl}</span><span class="val">${val}</span></div>`;
+        return `<div class="day${d.today ? " today" : ""}"><div class="b1">
+      ${C("date", d.date)}${C("num muted", d.wk)}${C("type", d.type)}
+      ${C("num", `${d.start}–${d.end}`)}${C("num muted", d.brk)}${C("hours", d.hours)}</div>
+      <div class="b2">${pair("Projekt", d.proj)}${pair("Opgave", d.task)}${pair("Sted", d.place)}
+      ${pair("Transport", d.trans)}${pair("Note", d.note)}<div class="act">⋯</div></div></div>`;
+      }
+
+      const tin = (html) => `<div class="gridbox">${html}</div>`;
+      const W1 = tin(headBanded() + weekband() + DAYS.map(row).join(""));
+
+      /* Q1 */
+      const f1 = document.getElementById("f1"),
+        s1 = document.getElementById("s1"),
+        cap = document.getElementById("wcap");
+      function draw1(w) {
+        const scale = Math.min(1, 940 / w);
+        s1.style.transform = `scale(${scale})`;
+        s1.style.width = w + "px";
+        s1.innerHTML = `<div style="padding:0 24px">${W1}</div>`;
+        f1.style.height = s1.firstChild.offsetHeight * scale + "px";
+        cap.textContent = `${w} px · vist ved ${Math.round(scale * 100)} % · grid = ${w - 48} px`;
+      }
+      document.querySelectorAll("#wbar button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll("#wbar button")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          draw1(Number(b.dataset.w));
+        }),
+      );
+
+      /* Q2 */
+      const s2 = document.getElementById("s2"),
+        f2 = document.getElementById("f2");
+      const tag = (t) => `<div class="meter" style="margin:8px 0 3px">${t}</div>`;
+      function draw2() {
+        const twoDays = [DAYS[0], DAYS[2]];
+        s2.style.width = "900px";
+        s2.innerHTML =
+          tag("A · fast søm — knækket falder samme sted på alle dage") +
+          tin(headBanded() + weekband() + twoDays.map(row).join("")) +
+          tag("B · fri ombrydning — ingen trigger; cellerne flyder og knækker hvor der er plads") +
+          tin(
+            `<div class="head">Dato · Uge · Type · Start · Slut · Pause · Timer · Projekt · Opgave · Sted · Transport · Note</div>` +
+              weekband() +
+              DAYS.slice(0, 3).map(rowFlow).join(""),
+          ) +
+          tag("C · mærkater på linje 2 — samme søm, højere rækker") +
+          `<div class="gridbox lab">${headBanded()}${weekband()}${twoDays.map(rowLab).join("")}</div>`;
+        f2.style.height = s2.offsetHeight + "px";
+      }
+
+      /* Q3 */
+      const W3 = headBanded() + weekband() + DAYS.slice(0, 2).map(row).join("");
+      document.getElementById("gA").innerHTML = W3;
+      document.getElementById("gB").innerHTML = W3;
+      const pw = document.getElementById("pw"),
+        pwcap = document.getElementById("pwcap");
+      const paneA = document.getElementById("paneA"),
+        paneB = document.getElementById("paneB");
+      function draw3() {
+        const v = Number(pw.value),
+          s = Math.min(1, 940 / v);
+        [
+          [paneA, v],
+          [paneB, v],
+        ].forEach(([el, width]) => {
+          el.style.width = width + "px";
+          el.style.transform = `scale(${s})`;
+          el.parentElement.style.height = el.offsetHeight * s + 18 + "px";
+        });
+        pwcap.textContent = `${v} px · vist ved ${Math.round(s * 100)} %`;
+      }
+
+      /* tabs */
+      const draws = {
+        q1: () =>
+          draw1(Number(document.querySelector("#wbar button[aria-pressed='true']").dataset.w)),
+        q2: draw2,
+        q3: draw3,
+      };
+      document.querySelectorAll(".tabbar button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll(".tabbar button")
+            .forEach((x) => x.setAttribute("aria-pressed", "false"));
+          b.setAttribute("aria-pressed", "true");
+          ["q1", "q2", "q3"].forEach(
+            (k) => (document.getElementById("p-" + k).hidden = k !== b.dataset.tab),
+          );
+          draws[b.dataset.tab]();
+        }),
+      );
+      pw.addEventListener("input", draw3);
+      draw1(1366);
+      draw2();
+      draw3();
+    </script>
+  </body>
+</html>
