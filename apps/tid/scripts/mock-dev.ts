@@ -38,7 +38,9 @@ const reset = process.argv.slice(2).includes("--reset");
 // 4317 is the unit's, whether or not the unit happens to be running: taking it
 // would block its next `Restart=always` start.
 if (port === UNIT_PORT) {
-  fail(`port ${UNIT_PORT} belongs to ${TID_UNIT}.service; the fixture uses ${FIXTURE_PORT}.`);
+  fail(
+    `port ${UNIT_PORT} belongs to ${TID_UNIT}.service; unset PORT — the fixture uses ${FIXTURE_PORT}.`,
+  );
 }
 
 const holder = findPortHolder(port);
