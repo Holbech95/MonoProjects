@@ -92,9 +92,9 @@ describe("planFill", () => {
   });
 
   it("clears the filled cell on a logged day and leaves every other cell alone", () => {
-    // Also owned by `planFill`: unlike the unlogged rows above, a logged row is
-    // a real edit, and the write touches one cell of one segment. The task is
-    // set in the fixture, so an identity write cannot satisfy this case.
+    // Owned by `planFill`, like the case above: unlike those unlogged rows, a
+    // logged row is a real edit, and the write touches one cell of one segment.
+    // The task is set in the fixture, so an identity write cannot pass this case.
     const first = logged(MONDAY);
     const second = logged("2026-11-03");
 
