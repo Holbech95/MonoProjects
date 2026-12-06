@@ -30,10 +30,20 @@ function realDataEnv(): NodeJS.ProcessEnv {
   return { ...env, PORT: String(UNIT_PORT) };
 }
 
-const askedForPort = process.env.PORT?.trim() ?? "";
+// Real-data dev pins the port and the data directory, so a stray env var cannot
+// point it at another port or the wrong `db.json`. Say so instead of dropping it.
+const pinned: ReadonlyArray<readonly [string, string | undefined, string]> = [
+  ["PORT", process.env.PORT, String(UNIT_PORT)],
+  ["TID_MODE", process.env.TID_MODE, "real"],
+  ["TID_DATA_DIR", process.env.TID_DATA_DIR, "apps/tid/data"],
+];
 
-if (askedForPort !== "" && Number(askedForPort) !== UNIT_PORT) {
-  console.error(`tid: real-data dev is pinned to ${UNIT_PORT}; PORT=${askedForPort} is ignored.`);
+for (const [name, value, effective] of pinned) {
+  if (value !== undefined && value.trim() !== "" && value.trim() !== effective) {
+    console.error(
+      `tid: real-data dev is pinned; ${name}=${value} is ignored (using ${effective}).`,
+    );
+  }
 }
 
 const holder = findPortHolder(UNIT_PORT);

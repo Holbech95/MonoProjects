@@ -12,7 +12,7 @@
  */
 import { spawnSync } from "node:child_process";
 
-import { FIXTURE_ENV, FIXTURE_PORT, resolvePort } from "./ports.ts";
+import { FIXTURE_ENV, FIXTURE_PORT, resolvePort, UNIT_PORT } from "./ports.ts";
 import { describeHolder, findPortHolder, TID_UNIT, unitOwnsPid } from "./port-preflight.ts";
 import { APP_DIR, runVpDev } from "./vp-dev.ts";
 
@@ -34,6 +34,12 @@ function fixturePort(): number {
 const port = fixturePort();
 const url = `http://127.0.0.1:${port}`;
 const reset = process.argv.slice(2).includes("--reset");
+
+// 4317 is the unit's, whether or not the unit happens to be running: taking it
+// would block its next `Restart=always` start.
+if (port === UNIT_PORT) {
+  fail(`port ${UNIT_PORT} belongs to ${TID_UNIT}.service; the fixture uses ${FIXTURE_PORT}.`);
+}
 
 const holder = findPortHolder(port);
 

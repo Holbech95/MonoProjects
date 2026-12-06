@@ -94,6 +94,8 @@ error: `vp dev` at the workspace root needs a target package.
 ```sh
 # the app under development
 vp dev apps/tid                     # → http://127.0.0.1:4317
+# raw `vp dev` skips the port preflight, and `--port 4319` really does move it —
+# use `pnpm tid` / `pnpm tid:mock` when the unit may be holding 4317
 
 # any other app, without changing directory
 vp dev apps/example-app             # the Vue starter → http://localhost:5173
