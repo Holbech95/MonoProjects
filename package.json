@@ -8,9 +8,11 @@
     "tid:mock:seed": "pnpm --filter @monoprojects/tid mock:seed",
     "tid:mock:reset": "pnpm --filter @monoprojects/tid mock:reset",
     "build": "vp run -r build",
-    "test": "vp run --filter @monoprojects/example-lib build && vp test run",
+    "test": "sh scripts/gate-lock.sh test",
+    "test:steps": "vp run --filter @monoprojects/example-lib build && vp test run",
     "lint": "vp lint",
-    "check": "vp run -r build && vp check && vp run --filter @monoprojects/tid-schema typecheck && vp run --filter @monoprojects/example-app typecheck && vp run --filter @monoprojects/tid typecheck && vp run --filter @monoprojects/ui check && vp test run"
+    "check": "sh scripts/gate-lock.sh check",
+    "check:steps": "vp run -r build && vp check && vp run -r typecheck && vp run -r check:stories && vp test run"
   },
   "devDependencies": {
     "vite-plus": "1.8.0"

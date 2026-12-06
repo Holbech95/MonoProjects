@@ -19,9 +19,11 @@ pnpm tid
 ```
 
 The second line is the one-off that wires the committed pre-commit hook: from then on
-`git commit` runs `pnpm check` and a red gate blocks the commit. `git commit --no-verify`
-skips it for a WIP commit. The same command runs in CI (`.github/workflows/check.yml`)
-on every push and pull request.
+`git commit` runs `pnpm check` over the working tree. A red gate blocks the commit, and so
+does a tree holding unstaged or untracked files, because the gate read more than the commit
+contains — the staged half can depend on the half left out. `git commit --no-verify` skips
+it for a WIP commit. The same command runs in CI (`.github/workflows/check.yml`) on every
+push and pull request.
 
 ## Bare `vp` at the root
 
@@ -40,8 +42,10 @@ Bare `vp dev` / `build` / `preview` still work — they show a picker in a termi
 print the package list with the two ways to name one when there is no TTY.
 
 `vp check` is the fast gate (format + lint + `tsc`); `pnpm check` is the full one, adding
-the workspace build (`vp run -r build`), the package typechecks, `check:stories` and the
-test suite. Library builds with type
+the workspace build (`vp run -r build`), a `typecheck` in every package that has one, every
+package's `check:stories`, and the test suite. Its steps are recursive, never filtered by
+package name: a `--filter` that matches nothing exits 0, so one renamed package would
+quietly shrink the gate. Library builds with type
 declarations must use `pnpm build` or `vp exec vp pack` — the global `vite-plus` cannot
 resolve the workspace's `typescript`.
 

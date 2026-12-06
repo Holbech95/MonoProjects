@@ -129,15 +129,32 @@ pins 4318. Every other app lets Vite bump the port — if you see
 | workspace build (`vp run -r build`)        | ❌         | ✅ (first step) |
 | oxfmt formatting                           | ✅         | ✅ (`vp check`) |
 | oxlint + type-aware `tsc`                  | ✅         | ✅              |
-| `vue-tsc` per app (`.vue` typing)          | ❌         | ✅              |
+| `typecheck` in every package that has one  | ❌         | ✅              |
 | `check:stories` (every export has a story) | ❌         | ✅              |
 | `pnpm test` / `vp test run` (the suite)    | ❌         | ✅              |
 
 `vp check` is the fast loop: it cannot read SFCs, so it will not catch a Vue typing
 error. `pnpm check` is the gate that has to pass before you call work done — it runs the
 workspace build (`vp run -r build`), `vp check`, a `typecheck` for every package that has
-one (`ui`'s own `check` runs the story gate before its typecheck), and finally the suite
-(`vp test run`).
+one, every package's `check:stories`, and finally the suite (`vp test run`).
+
+Every step names a script or a workspace-wide run, never a package. `vp run --filter <name>`
+and `pnpm --filter <name> run` both print "No packages matched" and **exit 0**, so one
+renamed package would shrink the gate without reddening it. `vp run -r <script>` runs the
+script wherever it exists, in dependency order, and fails when it exists nowhere
+(`error: Task "<script>" not found`).
+
+The gate is serialized, and so is `pnpm test`. The first step writes
+`packages/example-lib/dist/`, which the type-aware `tsc`, the story gate and the suite read
+through that package's `exports`, so two runs on one tree tear each other's output and a
+clean tree comes back red. Both scripts take a `flock` on the git directory's `gate.lock`
+through `scripts/gate-lock.sh`; a second run waits up to fifteen minutes for the first, and
+a run that waits longer exits 75 instead of racing. The lock file needs no ignore entry —
+it lives in `.git/` — and each worktree gets its own.
+
+At commit time `.githooks/pre-commit` runs `pnpm check` and refuses a tree holding unstaged
+or untracked files: the gate read the working tree, and a commit that is only part of it can
+depend on the part left out.
 
 The workspace build runs first because two parts of the gate resolve
 `@monoprojects/example-lib` through its `exports`, which points at `dist/`: the type-aware

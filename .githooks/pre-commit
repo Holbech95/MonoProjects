@@ -1,5 +1,25 @@
 #!/bin/sh
 # The repo gate, on every commit: the workspace build, format, lint, typecheck,
 # stories, tests. WIP escape hatch: `git commit --no-verify`.
+#
+# The gate reads the working tree, so it vouches for this commit only when the commit
+# is that whole tree. Half a tree — `git add -p`, or one of two changed files staged —
+# can pass as a set and still fail alone, because the staged half may depend on the
+# half left out. Refuse rather than pass a commit nothing checked.
 set -e
+
+unstaged=$(git diff --name-only)
+untracked=$(git ls-files --others --exclude-standard)
+if [ -n "$unstaged" ] || [ -n "$untracked" ]; then
+	echo "pre-commit: pnpm check reads the working tree, and this commit is only part of it." >&2
+	if [ -n "$unstaged" ]; then
+		printf '%s\n' "$unstaged" | sed 's/^/pre-commit:   unstaged   /' >&2
+	fi
+	if [ -n "$untracked" ]; then
+		printf '%s\n' "$untracked" | sed 's/^/pre-commit:   untracked  /' >&2
+	fi
+	echo "pre-commit: stage the rest, or commit with --no-verify and gate the tree after." >&2
+	exit 1
+fi
+
 pnpm check
