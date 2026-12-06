@@ -20,10 +20,10 @@ pnpm tid
 
 The second line is the one-off that wires the committed pre-commit hook: from then on
 `git commit` runs `pnpm check` over the working tree. A red gate blocks the commit, and so
-does a tree holding unstaged or untracked files, because the gate read more than the commit
-contains — the staged half can depend on the half left out. `git commit --no-verify` skips
-it for a WIP commit. The same command runs in CI (`.github/workflows/check.yml`) on every
-push and pull request.
+does a commit that leaves part of that tree out — a changed file it does not include, or an
+untracked one — because the committed half can depend on the half left out. `git commit
+--no-verify` skips it for a WIP commit. The same command runs in CI
+(`.github/workflows/check.yml`) on every push and pull request.
 
 ## Bare `vp` at the root
 

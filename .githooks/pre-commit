@@ -14,17 +14,16 @@
 # instead refuses every `git commit -a`, which stages nothing until the commit is built.
 set -e
 
-unstaged=$(git diff --name-only)
-untracked=$(git ls-files --others --exclude-standard)
-if [ -n "$unstaged" ] || [ -n "$untracked" ]; then
-	echo "pre-commit: pnpm check reads the working tree, and this commit is only part of it." >&2
-	if [ -n "$unstaged" ]; then
-		printf '%s\n' "$unstaged" | sed 's/^/pre-commit:   unstaged   /' >&2
-	fi
-	if [ -n "$untracked" ]; then
-		printf '%s\n' "$untracked" | sed 's/^/pre-commit:   untracked  /' >&2
-	fi
-	echo "pre-commit: stage the rest, or commit with --no-verify and gate the tree after." >&2
+missing=$(
+	{
+		git diff --name-only
+		git ls-files --others --exclude-standard
+	} | sort -u
+)
+if [ -n "$missing" ]; then
+	echo "pre-commit: pnpm check reads the working tree; these files are not in this commit:" >&2
+	printf '%s\n' "$missing" | sed 's/^/pre-commit:   /' >&2
+	echo "pre-commit: stage them, or commit with --no-verify and gate the tree after." >&2
 	exit 1
 fi
 

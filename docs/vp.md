@@ -159,9 +159,9 @@ lives in `.git/` — and each worktree gets its own. The build alone is not lock
 A bare `vp run -r build` or `pnpm build` beside a running gate is therefore the one race
 left, and the cost is a red gate that passes on the next run.
 
-At commit time `.githooks/pre-commit` runs `pnpm check` and refuses a tree holding unstaged
-or untracked files: the gate read the working tree, and a commit that is only part of it can
-depend on the part left out.
+At commit time `.githooks/pre-commit` runs `pnpm check` and refuses a commit that leaves part
+of the working tree out — a changed file it does not include, or an untracked one: the gate
+read the tree, and the committed half can depend on the half left out.
 
 The workspace build runs before `vp check`, the typechecks and the suite because two parts
 of the gate resolve
