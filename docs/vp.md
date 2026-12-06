@@ -144,9 +144,9 @@ The workspace build runs first because two parts of the gate resolve
 `tsc` inside `vp check` (a clean tree reports `TS2307: Cannot find module
 '@monoprojects/example-lib'`) and `packages/example-lib/src/index.test.ts`; on a tree with
 no `dist/`, bare `vp test run` fails the same way. Having it in the gate also closes a hole
-the typecheck leaves open: a broken `vite.config.ts`, or an import `vite/client` types but
-`vite build` cannot resolve, reddens the gate. `pnpm test` is the library build followed by
-`vp test run`, for running the suite on its own.
+the typecheck leaves open: for example a broken `vite.config.ts`, or an import that
+`vite/client` types but `vite build` cannot resolve, reddens the gate. `pnpm test` is the
+library build followed by `vp test run`, for running the suite on its own.
 
 Same pattern elsewhere: `vp fmt` / `vp lint` / `vp test` are the built-ins;
 `vpr fmt`, `vpr lint`, `vpr test` run the repo's scripts.

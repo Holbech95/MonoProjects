@@ -40,8 +40,8 @@ Bare `vp dev` / `build` / `preview` still work — they show a picker in a termi
 print the package list with the two ways to name one when there is no TTY.
 
 `vp check` is the fast gate (format + lint + `tsc`); `pnpm check` is the full one, adding
-the workspace build (`vp run -r build`), `vue-tsc` per app, `check:stories` and the test
-suite. Library builds with type
+the workspace build (`vp run -r build`), the package typechecks, `check:stories` and the
+test suite. Library builds with type
 declarations must use `pnpm build` or `vp exec vp pack` — the global `vite-plus` cannot
 resolve the workspace's `typescript`.
 
