@@ -52,9 +52,15 @@ function context(date: ISODate): GridContext {
   };
 }
 
-/** A logged day: the blank day the model seeds, with a note to spot rewrites. */
+/** A logged day: a task to clear, a note and a clock to keep. */
 function logged(date: ISODate): WorkEntryInput {
-  return { ...blankWorkEntry(context(date)), note: "keep" };
+  const blank = blankWorkEntry(context(date));
+
+  return {
+    ...blank,
+    note: "keep",
+    segments: [{ ...blank.segments[0]!, taskTypeId: "task-9" }],
+  };
 }
 
 /** Row numbers in render order, each editing segment 0 of its date. */
@@ -87,7 +93,8 @@ describe("planFill", () => {
 
   it("clears the filled cell on a logged day and leaves every other cell alone", () => {
     // Also owned by `planFill`: unlike the unlogged rows above, a logged row is
-    // a real edit, and the write touches one cell of one segment.
+    // a real edit, and the write touches one cell of one segment. The task is
+    // set in the fixture, so an identity write cannot satisfy this case.
     const first = logged(MONDAY);
     const second = logged("2026-11-03");
 
@@ -102,15 +109,48 @@ describe("planFill", () => {
     );
 
     expect(plan.size).toBe(2);
+    expect(sameInput(plan.get(MONDAY) ?? null, first), "the day must change").toBe(false);
     // The whole entry, compared exactly: only the segment's task changes.
     expect(plan.get(MONDAY)).toEqual({
       ...first,
       segments: [{ ...first.segments[0]!, taskTypeId: null }],
     });
+    expect(readCell(plan.get(MONDAY) ?? null, 0, "task")).toBeNull();
     expect(readCell(plan.get(MONDAY) ?? null, 0, "start")).toBe("08:00");
     expect(readCell(plan.get(MONDAY) ?? null, 0, "note")).toBe("keep");
   });
 
+  it("writes both segments of a split day from one plan entry", () => {
+    // Owned by `planFill`'s `working.has(date)` short-circuit: two rows share a
+    // date, and the second must build on the first row's write. Re-reading the
+    // stored entry instead would silently drop segment A's edit.
+    const blank = blankWorkEntry(context(MONDAY));
+    const split: WorkEntryInput = {
+      ...blank,
+      segments: [blank.segments[0]!, { ...blank.segments[0]!, taskTypeId: "task-1" }],
+    };
+    const rows: FillRow[] = [
+      { date: MONDAY, segment: 0 },
+      { date: MONDAY, segment: 1 },
+    ];
+
+    const plan = planFill(
+      0,
+      1,
+      (row) => rows[row],
+      () => split,
+      "task",
+      "task-9",
+      context,
+    );
+
+    expect(plan.size, "two rows of one day are one map entry").toBe(1);
+    expect(readCell(plan.get(MONDAY) ?? null, 0, "task")).toBe("task-9");
+    expect(readCell(plan.get(MONDAY) ?? null, 1, "task")).toBe("task-9");
+  });
+});
+
+describe("writeCell", () => {
   it("re-shapes only the cells to the right of Type", () => {
     // Owned by `writeCell` and `withKind`: Date and Week take no editable cell
     // (`cellColumn` is null for them), so a type change rewrites the Type cell
@@ -144,7 +184,9 @@ describe("planFill", () => {
     }
     expect(readCell(after, 0, "note")).toBe("keep");
   });
+});
 
+describe("sameInput", () => {
   it("treats no entry and a blank day as different states", () => {
     // Owned by `sameInput`: a blank day is a live entry that books the norm, so
     // it is not the same as `null` (nothing logged). Folding the two together

@@ -20,6 +20,7 @@ import { breakRuleOn } from "../../lib/calc";
 import { formatDay, formatShortDay } from "../../lib/format";
 import {
   blankWorkEntry,
+  type FillRow,
   gridDefaults,
   planFill,
   readCell,
@@ -202,7 +203,7 @@ const selection = ref<{ row: number; column: number; to: number } | null>(null);
 let extending = false;
 
 const rowPlan = computed(() => {
-  const map = new Map<number, { date: ISODate; segment: number }>();
+  const map = new Map<number, FillRow>();
 
   for (const day of rendered.value) {
     map.set(day.mainRow, { date: day.date, segment: 0 });

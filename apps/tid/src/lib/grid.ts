@@ -637,12 +637,12 @@ export interface FillRow {
  * Ctrl+Enter's plan: the anchor cell's `value` written down rows `from`–`to`,
  * one map entry per date, ready for `editMany`.
  *
- * The table owns row numbers and the day's norm; this owns the fill rule. The
- * null guard below belongs here rather than in `writeCell`: the model seeds a
- * blank 08:00–16:00 day from nothing (see `sameInput(null, blankWorkEntry(…))`),
- * so a `null` fill would book eight hours on every unlogged row it touched. It
- * is the caller that knows a fill should skip those rows, and this is the
- * caller's code — moved here from `MonthGrid.vue` so a test can pin it.
+ * The null guard below belongs to the fill, not to `writeCell`: the cell model
+ * seeds a blank 08:00–16:00 day from nothing (see `sameInput(null,
+ * blankWorkEntry(…))`), so a `null` fill would book eight hours on every
+ * unlogged row it touched. Only the fill knows a range is being applied, so the
+ * rule lives here beside `writeCell` — moved out of `MonthGrid.vue` so a test
+ * can pin it.
  */
 export function planFill(
   from: number,
