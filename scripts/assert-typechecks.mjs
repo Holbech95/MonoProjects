@@ -25,6 +25,7 @@ const typed = [];
 const missing = [];
 for (const member of members) {
   if (!existsSync(join(member.dir, "tsconfig.json"))) continue;
+  if (!existsSync(join(member.dir, "package.json"))) continue;
   const manifest = readFileSync(join(member.dir, "package.json"), "utf8");
   const { scripts } = JSON.parse(manifest);
   if (scripts?.typecheck) typed.push(member.name);
@@ -39,5 +40,5 @@ if (missing.length > 0) {
 }
 
 console.log(
-  `assert-typechecks: ${typed.length} packages with a tsconfig, each with a \`typecheck\` script.`,
+  `assert-typechecks: ${typed.length} package${typed.length === 1 ? "" : "s"} with a tsconfig, each with a \`typecheck\` script.`,
 );

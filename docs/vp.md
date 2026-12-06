@@ -126,7 +126,8 @@ pins 4318. Every other app lets Vite bump the port — if you see
 
 |                                            | `vp check` | `pnpm check`    |
 | ------------------------------------------ | ---------- | --------------- |
-| workspace build (`vp run -r build`)        | ❌         | ✅ (first step) |
+| tsconfig → `typecheck` assertion           | ❌         | ✅ (first step) |
+| workspace build (`vp run -r build`)        | ❌         | ✅              |
 | oxfmt formatting                           | ✅         | ✅ (`vp check`) |
 | oxlint + type-aware `tsc`                  | ✅         | ✅              |
 | `typecheck` in every package that has one  | ❌         | ✅              |
@@ -162,7 +163,8 @@ At commit time `.githooks/pre-commit` runs `pnpm check` and refuses a tree holdi
 or untracked files: the gate read the working tree, and a commit that is only part of it can
 depend on the part left out.
 
-The workspace build runs first because two parts of the gate resolve
+The workspace build runs before `vp check`, the typechecks and the suite because two parts
+of the gate resolve
 `@monoprojects/example-lib` through its `exports`, which points at `dist/`: the type-aware
 `tsc` inside `vp check` (a clean tree reports `TS2307: Cannot find module
 '@monoprojects/example-lib'`) and `packages/example-lib/src/index.test.ts`; on a tree with

@@ -4,17 +4,18 @@
 #
 # The gate reads the working tree, so it vouches for this commit only when the commit
 # is that whole tree. Half a tree — `git add -p`, one of two changed files staged, or
-# `git commit -- <path>` — can pass as a set and still fail alone, because the committed
-# half may depend on the half left out. Refuse rather than pass a commit nothing checked.
+# `git commit -- <path>` over a tree with other edits — can pass as a set and still fail
+# alone, because the committed half may depend on the half left out. Refuse rather than
+# pass a commit nothing checked.
 #
-# The comparison runs against the real index, not the one git hands the hook: a
-# `git commit -- <path>` commit is built from a temporary index holding just those paths,
-# so `git diff` against it reports nothing while the worktree still holds the rest.
+# `git diff` deliberately reads the index git hands the hook: that index holds the commit's
+# own content (`-a` stages into it, `-- <path>` builds it from the paths named), so an empty
+# diff means this commit is the tree the gate read. Comparing against the repository index
+# instead refuses every `git commit -a`, which stages nothing until the commit is built.
 set -e
 
-real_index="$(git rev-parse --absolute-git-dir)/index"
-unstaged=$(GIT_INDEX_FILE="$real_index" git diff --name-only)
-untracked=$(GIT_INDEX_FILE="$real_index" git ls-files --others --exclude-standard)
+unstaged=$(git diff --name-only)
+untracked=$(git ls-files --others --exclude-standard)
 if [ -n "$unstaged" ] || [ -n "$untracked" ]; then
 	echo "pre-commit: pnpm check reads the working tree, and this commit is only part of it." >&2
 	if [ -n "$unstaged" ]; then
