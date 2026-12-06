@@ -270,7 +270,11 @@ function buildVacationLedger(currentStartYear: number): {
   const years: VacationYear[] = [];
   const lots: VacationLot[] = [];
 
-  for (const startYear of [currentStartYear - 1, currentStartYear]) {
+  // Boot materialises the current window *and the one after it*, so the fixture
+  // is generated in that same shape: seeding then starting the server rewrites
+  // nothing. A carried lot only exists once its own window has closed, so the
+  // window that has not started yet gets none.
+  for (const startYear of [currentStartYear - 1, currentStartYear, currentStartYear + 1]) {
     const id = yearId(startYear);
     const { startsOn, expiresOn } = vacationWindow(startYear);
     years.push({ id, startsOn, expiresOn, closedAt: null });
@@ -300,14 +304,16 @@ function buildVacationLedger(currentStartYear: number): {
       expiresOn,
     });
 
-    lots.push({
-      id: `lot-${id}-carried`,
-      yearId: id,
-      kind: "carried",
-      label: `Carried from ${yearId(startYear - 1)}`,
-      grantedDays: startYear === currentStartYear ? 3 : 4,
-      expiresOn,
-    });
+    if (startYear <= currentStartYear) {
+      lots.push({
+        id: `lot-${id}-carried`,
+        yearId: id,
+        kind: "carried",
+        label: `Carried from ${yearId(startYear - 1)}`,
+        grantedDays: startYear === currentStartYear ? 3 : 4,
+        expiresOn,
+      });
+    }
   }
 
   return { years, lots };

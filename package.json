@@ -3,8 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "vp -C apps/example-app dev",
-    "tid": "vp -C apps/tid dev",
-    "tid:mock": "pnpm --filter @monoprojects/tid mock",
+    "tid": "node apps/tid/scripts/dev.ts",
+    "tid:mock": "node apps/tid/scripts/mock-dev.ts",
     "tid:mock:seed": "pnpm --filter @monoprojects/tid mock:seed",
     "tid:mock:reset": "pnpm --filter @monoprojects/tid mock:reset",
     "build": "vp run -r build",

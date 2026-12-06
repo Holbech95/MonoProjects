@@ -100,11 +100,21 @@ history; the `＋` in the project cell creates a project without leaving the pag
 ## Run
 
 ```sh
-pnpm tid                       # http://127.0.0.1:4317, real data
-pnpm tid:mock:reset            # (re)seed deterministic fixtures
-pnpm tid:mock                  # same app, mock data, shows a MOCK DATA badge
-pnpm tid:mock:seed             # seed only when data-mock/db.json is missing
+pnpm tid                 # real data on http://127.0.0.1:4317 — the boot unit's port
+pnpm tid:mock            # fixtures on http://127.0.0.1:4318, beside the unit
+pnpm tid:mock --reset    # reseed the fixtures, then start
+pnpm tid:mock:seed       # seed only when data-mock/db.json is missing
+pnpm tid:mock:reset      # (re)seed deterministic fixtures only
 ```
+
+4317 belongs to `tid.service`, the boot unit, so real-data dev cannot borrow it:
+`pnpm tid` names the unit's pid and exits instead of killing a live app. Stop the
+unit for real-data dev (`systemctl --user stop tid`); the fixture has a port of
+its own, 4318, and `pnpm tid:mock` runs beside the unit. Both entry points take
+`PORT` as an override (`PORT=4319 pnpm tid:mock`), and `pnpm tid:mock` waits for
+`/api/health` to answer before it prints `tid (mock) on http://127.0.0.1:4318`.
+If 4318 is taken, it fails with the pid holding it rather than a Vite stack
+trace, and it never touches 4317.
 
 Production:
 
@@ -130,7 +140,9 @@ the same date wins.
 ## Run as a systemd user service
 
 `deploy/tid.service` serves the built app on `127.0.0.1:4317` and restarts it if
-it dies. Build first — the unit serves `dist/`, not the dev server.
+it dies. It owns 4317: while it runs, `pnpm tid` (real-data dev) says so and
+exits, and `pnpm tid:mock` runs beside it on 4318. Build first — the unit serves
+`dist/`, not the dev server.
 
 ```sh
 pnpm --filter @monoprojects/tid build
@@ -167,23 +179,26 @@ the server's own `data/backups/` rotation stays local to the machine.
 
 ## Layout
 
-| Path                    | What                                                          |
-| ----------------------- | ------------------------------------------------------------- |
-| `src/`                  | Vue app: router, views, Pinia store for `/api/db`             |
-| `src/components/month/` | `MonthGrid`, `DayRow`, `TravelCell`, `DayHistory`             |
-| `src/lib/grid.ts`       | the cell model: blank/split days, cell read/write, break rule |
-| `src/lib/calc.ts`       | every derived figure: balances, lots, trips, km, SKAT months  |
-| `src/composables/`      | settings form status, the grid's edit session and undo stack  |
-| `server/store.ts`       | Path guard, validated read, atomic write, backup rotation     |
-| `server/app.ts`         | Hono app: `GET /api/db`, settings, catalogues, close, flex    |
-| `server/entries.ts`     | Entry writes: create, replace, soft delete, restore           |
-| `server/vacation.ts`    | Ledger materialisation, lot resolution, the year close        |
-| `server/dev-plugin.ts`  | Mounts the API as Vite middleware so dev is one process       |
-| `server/index.ts`       | Production entry: `/api` + static `dist/` with SPA fallback   |
-| `scripts/mock-db.ts`    | Deterministic fixture generator                               |
-| `scripts/sanity.ts`     | Hand-check: one window's lots and months from the JSON file   |
-| `deploy/tid.service`    | systemd user unit that serves `dist/` on 4317                 |
-| `src/i18n/`             | `en.ts` (source of keys), `da.ts`, the `t()` composable       |
+| Path                        | What                                                          |
+| --------------------------- | ------------------------------------------------------------- |
+| `src/`                      | Vue app: router, views, Pinia store for `/api/db`             |
+| `src/components/month/`     | `MonthGrid`, `DayRow`, `TravelCell`, `DayHistory`             |
+| `src/lib/grid.ts`           | the cell model: blank/split days, cell read/write, break rule |
+| `src/lib/calc.ts`           | every derived figure: balances, lots, trips, km, SKAT months  |
+| `src/composables/`          | settings form status, the grid's edit session and undo stack  |
+| `server/store.ts`           | Path guard, validated read, atomic write, backup rotation     |
+| `server/app.ts`             | Hono app: `GET /api/db`, settings, catalogues, close, flex    |
+| `server/entries.ts`         | Entry writes: create, replace, soft delete, restore           |
+| `server/vacation.ts`        | Ledger materialisation, lot resolution, the year close        |
+| `server/dev-plugin.ts`      | Mounts the API as Vite middleware so dev is one process       |
+| `server/index.ts`           | Production entry: `/api` + static `dist/` with SPA fallback   |
+| `scripts/dev.ts`            | Real-data dev: refuses 4317 while `tid.service` holds it      |
+| `scripts/mock-dev.ts`       | Fixture entry: seeds, starts, waits for `/api/health`         |
+| `scripts/port-preflight.ts` | Who holds a port, and whether `tid.service` owns it           |
+| `scripts/mock-db.ts`        | Deterministic fixture generator                               |
+| `scripts/sanity.ts`         | Hand-check: one window's lots and months from the JSON file   |
+| `deploy/tid.service`        | systemd user unit that serves `dist/` on 4317                 |
+| `src/i18n/`                 | `en.ts` (source of keys), `da.ts`, the `t()` composable       |
 
 Schemas and types come from `@monoprojects/tid-schema`; interface primitives come
 from `@monoprojects/ui`.

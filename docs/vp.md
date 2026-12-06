@@ -63,7 +63,7 @@ yourself.
 | ------------------------------------ | ------------------------------- | ----------------------------------------------------------------------- |
 | `vp dev` / `build` / `preview`       | the package you name            | with no target: picker (TTY), or an error listing the packages (no TTY) |
 | `vp dev apps/tid`                    | that app                        | positional root argument                                                |
-| `vp -C apps/tid dev`                 | same, positional-free form      | what the npm scripts use                                                |
+| `vp -C apps/tid dev`                 | same, positional-free form      | what `pnpm dev` uses for the starter                                    |
 | `vp check` / `lint` / `fmt` / `test` | whole workspace                 | no target needed                                                        |
 | `vp run -r build`                    | every package, dependency order |                                                                         |
 | `vp pack`                            | root `pack` config              | library builds — see §7, prefer pnpm                                    |
@@ -101,7 +101,7 @@ vp dev apps/example-app --port 5199 # explicit port wins over the app's own conf
 vp -C apps/example-app dev          # same thing via the positional-free form
 
 # mock data (same app, different data directory)
-pnpm tid:mock                       # TID_MODE=mock, data-mock/, MOCK DATA badge
+pnpm tid:mock                       # TID_MODE=mock, data-mock/, :4318, MOCK DATA badge
 
 # component package: vp dev launches Storybook for you
 vp dev packages/ui                  # starts Storybook on :6006 (+ a note on :5173)
@@ -113,7 +113,8 @@ pnpm check                          # the full gate (see §5)
 ```
 
 `apps/tid` pins its port with `strictPort`, so a taken port fails loudly instead of
-silently moving. Every other app lets Vite bump the port — if you see
+silently moving. Real-data dev is 4317, the port `tid.service` owns; the fixture
+pins 4318. Every other app lets Vite bump the port — if you see
 `Port 5173 is in use, trying another one…`, something older is still running.
 
 ---
@@ -138,20 +139,30 @@ Same pattern elsewhere: `vp fmt` / `vp lint` / `vp test` are the built-ins;
 
 ## 6. Ports in this repo
 
-| Port | What                      | Started by                            |
-| ---- | ------------------------- | ------------------------------------- |
-| 4317 | `apps/tid` dev            | `vp dev apps/tid`, `pnpm tid`         |
-| 5173 | `apps/example-app` dev    | `vp dev apps/example-app`, `pnpm dev` |
-| 6006 | Storybook (`packages/ui`) | `pnpm --filter @monoprojects/ui dev`  |
+| Port | What                                                | Started by                            |
+| ---- | --------------------------------------------------- | ------------------------------------- |
+| 4317 | `tid.service` (boot unit), `apps/tid` real-data dev | systemd, `pnpm tid`                   |
+| 4318 | `apps/tid` fixture                                  | `pnpm tid:mock`                       |
+| 5173 | `apps/example-app` dev                              | `vp dev apps/example-app`, `pnpm dev` |
+| 6006 | Storybook (`packages/ui`)                           | `pnpm --filter @monoprojects/ui dev`  |
 
 Find who is holding a port before blaming the config:
 
 ```sh
-ss -ltnp | grep -E ':(4317|5173|6006)\b'
-fuser -k 4317/tcp        # stop it by port
+ss -ltnp | grep -E ':(4317|4318|5173|6006)\b'
 ```
 
-Kill by port, not by pid: `vp dev` runs the server in a child process, so killing the
+4317 belongs to the boot unit and real-data dev; 4318 belongs to the fixture. Do
+not kill a port by its number: 4317 is a live app, and clearing it that way
+takes the unit down with the leftover server. The two `tid` entry points name
+the holder instead:
+
+- `pnpm tid` with the unit running names its pid and exits;
+  `systemctl --user stop tid` is how 4317 is freed for real-data dev.
+- `pnpm tid:mock` with another fixture run live names that pid and exits; stop
+  that pid, or give this run another port (`PORT=4319 pnpm tid:mock`).
+
+Kill by pid, not by port: `vp dev` runs the server in a child process, so killing the
 `vp` wrapper alone can leave the port held. And never `pkill -f <path>` — the pattern
 matches the shell's own command line.
 
@@ -186,16 +197,17 @@ pnpm build                      # every package, in dependency order
 
 ## 8. Troubleshooting
 
-| Symptom                                                      | Cause / fix                                                                                                                                                                                               |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Interactive package list instead of a dev server             | Expected: there is no `defaultPackage`, so `vp` asks. Pick one, or pass a path (`vp dev apps/tid`)                                                                                                        |
-| `vp dev packages/ui` serves a page instead of Storybook      | It does not: the dev server launches Storybook on :6006 and serves a note pointing there. If Storybook is missing, check that port 6006 is free and `pnpm install` has run                                |
-| `Port 5173 is in use, trying another one…`                   | An older dev server is alive — `fuser -k 5173/tcp`                                                                                                                                                        |
-| `Error: Port 4317 is already in use` (hard failure)          | `apps/tid` sets `strictPort`, so a leftover server stops the start instead of silently moving. Free it: `fuser -k 4317/tcp` — killing the `vp` wrapper pid alone leaves the child server holding the port |
-| `Can't resolve 'tailwindcss' in apps/<app>/src`              | The app imports Tailwind in CSS but does not declare `tailwindcss`; it is not the plugin's job to expose its own copy                                                                                     |
-| `vp: command not found` / `pnpm: command not found`          | Your shell finds tools through mise: `mise use -g npm:vite-plus@1.8.0`, `mise use -g npm:pnpm@12.15.0`                                                                                                    |
-| `Re-optimizing dependencies because vite config has changed` | Harmless, one-time after a config or dependency change; `vp dev --force` to force it                                                                                                                      |
-| `pnpm` complains about the version on every script           | `packageManager` in the root `package.json` is `pnpm@<version>`; the shimmed pnpm must match it                                                                                                           |
+| Symptom                                                      | Cause / fix                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interactive package list instead of a dev server             | Expected: there is no `defaultPackage`, so `vp` asks. Pick one, or pass a path (`vp dev apps/tid`)                                                                                                                         |
+| `vp dev packages/ui` serves a page instead of Storybook      | It does not: the dev server launches Storybook on :6006 and serves a note pointing there. If Storybook is missing, check that port 6006 is free and `pnpm install` has run                                                 |
+| `Port 5173 is in use, trying another one…`                   | An older dev server is alive — stop the pid `ss` prints (§6)                                                                                                                                                               |
+| `tid: port 4317 belongs to tid.service` (from `pnpm tid`)    | Expected while the boot unit runs: real-data dev needs that port, so stop the unit with `systemctl --user stop tid`, or use the fixture on 4318. A raw `vp dev apps/tid` hits Vite's `Port 4317 is already in use` instead |
+| `tid (mock): port 4318 is already held by pid N`             | Another `pnpm tid:mock` is live. Stop that pid, or pick a free port: `PORT=<free port> pnpm tid:mock`. Nothing was killed                                                                                                  |
+| `Can't resolve 'tailwindcss' in apps/<app>/src`              | The app imports Tailwind in CSS but does not declare `tailwindcss`; it is not the plugin's job to expose its own copy                                                                                                      |
+| `vp: command not found` / `pnpm: command not found`          | Your shell finds tools through mise: `mise use -g npm:vite-plus@1.8.0`, `mise use -g npm:pnpm@12.15.0`                                                                                                                     |
+| `Re-optimizing dependencies because vite config has changed` | Harmless, one-time after a config or dependency change; `vp dev --force` to force it                                                                                                                                       |
+| `pnpm` complains about the version on every script           | `packageManager` in the root `package.json` is `pnpm@<version>`; the shimmed pnpm must match it                                                                                                                            |
 
 ---
 
@@ -224,6 +236,7 @@ always builds that app.
 
 ```sh
 vp dev apps/tid               # tid               :4317
+pnpm tid:mock                 # tid fixture       :4318
 vp dev apps/example-app       # starter           :5173
 vp build apps/tid             # that app → dist/
 vp run -r build               # every package

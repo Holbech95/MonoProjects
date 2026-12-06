@@ -3,13 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp dev",
+    "dev": "node scripts/dev.ts",
     "build": "vp build",
     "preview": "vp preview",
     "start": "node server/index.ts",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "sanity": "node scripts/sanity.ts",
-    "mock": "TID_MODE=mock TID_DATA_DIR=./data-mock vp dev",
+    "mock": "node scripts/mock-dev.ts",
     "mock:seed": "TID_MODE=mock node scripts/mock-db.ts --if-empty",
     "mock:reset": "TID_MODE=mock node scripts/mock-db.ts --reset"
   },
