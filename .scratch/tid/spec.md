@@ -2,7 +2,7 @@
 
 Local, single-user time registration for one person's work hours. Vue 3 SPA + a small Node server + one JSON file on disk. No auth, no cloud, no multi-user.
 
-Status: **partly built.** Tickets 01–08 are delivered and sit in [`issues/done/`](issues/done/) — scaffold, settings, the month grid, arithmetic and views, travel and SKAT, Danish rules with the holiday generator and the Drive backup, month-only days, Type before times; 09–18 are open in [`issues/`](issues/).
+Status: **partly built.** Tickets 01–08 are delivered and sit in [`issues/done/`](issues/done/) — scaffold, settings, the month grid, arithmetic and views, travel and SKAT, Danish rules with the holiday generator and the Drive backup, month-only days, Type before times; 09–18 are open in [`issues/`](issues/). The boot unit from 06 runs the built app on 4317.
 
 Diagrams of the runtime flow: [`data-flow.md`](data-flow.md).
 
@@ -20,7 +20,7 @@ Diagrams of the runtime flow: [`data-flow.md`](data-flow.md).
 | Storage        | `apps/tid/data/db.json`, atomic writes (temp + rename), rotating daily backups in `apps/tid/data/backups/` (30 kept)                                                                                                                                       |
 | Types          | `packages/tid-schema` exports zod schemas → TS types, plus derived view-model interfaces. Server validates on read and write; corrupt JSON fails loudly at boot, not halfway through the grid.                                                             |
 | UI language    | English by default, with a DA/EN switch. All strings go through a `t()` composable from day one (two plain dictionaries, selected locale kept in `localStorage`). No i18n library.                                                                         |
-| Boot           | Deferred. v1 runs with `pnpm --filter @monoprojects/tid dev` on port 4317. systemd user unit at the end.                                                                                                                                                   |
+| Boot           | Shipped with ticket 06: `tid.service` runs the built app on `127.0.0.1:4317`, enabled at login with `Restart=always`; `pnpm --filter @monoprojects/tid dev` is the dev path on the same port.                                                              |
 | Tests          | Deliberately small: the pure arithmetic in `tid-schema` (calendar, entry math, travel, rules, schemas) is unit-tested. `pnpm check` is the gate (build, format, lint, typechecks, stories) and runs the suite at the end; `pnpm test` runs just the suite. |
 
 Git safety: `apps/tid/data/` is gitignored, and the server refuses to start if git tracks `db.json`.
