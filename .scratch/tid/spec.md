@@ -2,7 +2,7 @@
 
 Local, single-user time registration for one person's work hours. Vue 3 SPA + a small Node server + one JSON file on disk. No auth, no cloud, no multi-user.
 
-Status: **shared understanding, awaiting sign-off.** Nothing is built yet.
+Status: **partly built.** Tickets 01–08 are delivered and sit in [`issues/done/`](issues/done/) — scaffold, settings, the month grid, arithmetic and views, travel and SKAT, Danish and boot, month-only days, Type before times; 09–18 are open in [`issues/`](issues/).
 
 Diagrams of the runtime flow: [`data-flow.md`](data-flow.md).
 
