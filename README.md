@@ -40,7 +40,8 @@ Bare `vp dev` / `build` / `preview` still work — they show a picker in a termi
 print the package list with the two ways to name one when there is no TTY.
 
 `vp check` is the fast gate (format + lint + `tsc`); `pnpm check` is the full one, adding
-`vue-tsc` per app, `check:stories` and the test suite. Library builds with type
+the workspace build (`vp run -r build`), `vue-tsc` per app, `check:stories` and the test
+suite. Library builds with type
 declarations must use `pnpm build` or `vp exec vp pack` — the global `vite-plus` cannot
 resolve the workspace's `typescript`.
 
@@ -55,7 +56,9 @@ Full guide, including ports, the `pack` limitation and troubleshooting:
 - `pnpm build` builds packages in workspace dependency order.
 - `pnpm test` builds `example-lib` (its exports point at `dist/`) and then runs Vitest through Vite+ (`vp test run`); test APIs are imported from `vite-plus/test`.
 - `pnpm lint` runs root Oxlint checks.
-- `pnpm check` runs Vite+ lint, formatting, and type-aware checks, then each app's typecheck, the story gate and `vp test run` — preceded by the `@monoprojects/example-lib` build those types and tests resolve through `dist/`.
+- `pnpm check` runs the workspace build (`vp run -r build`, every package's production
+  build), Vite+ lint, formatting and type-aware checks, then each app's typecheck, the
+  story gate and `vp test run`.
 
 Use `pnpm --filter <workspace-name> <command>` to target a package. The Vue starter includes Vue Router, Pinia, Tailwind CSS, and Reka UI, an accessible unstyled component primitive library. Reusable components live in `packages/ui` and are documented with Storybook, where the toolbar switches palette and light/dark.
 

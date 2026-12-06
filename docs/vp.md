@@ -126,6 +126,7 @@ pins 4318. Every other app lets Vite bump the port — if you see
 
 |                                            | `vp check` | `pnpm check`    |
 | ------------------------------------------ | ---------- | --------------- |
+| workspace build (`vp run -r build`)        | ❌         | ✅ (first step) |
 | oxfmt formatting                           | ✅         | ✅ (`vp check`) |
 | oxlint + type-aware `tsc`                  | ✅         | ✅              |
 | `vue-tsc` per app (`.vue` typing)          | ❌         | ✅              |
@@ -134,15 +135,18 @@ pins 4318. Every other app lets Vite bump the port — if you see
 
 `vp check` is the fast loop: it cannot read SFCs, so it will not catch a Vue typing
 error. `pnpm check` is the gate that has to pass before you call work done — it builds
-`@monoprojects/example-lib`, runs `vp check`, then each package's own `typecheck`, the
+every package (`vp run -r build`), runs `vp check`, then each package's own `typecheck`, the
 story gate, and finally the suite (`vp test run`).
 
-The build comes first because two parts of the gate resolve that package through its
-`exports`, which points at `dist/`: the type-aware `tsc` inside `vp check` (a clean tree
-reports `TS2307: Cannot find module '@monoprojects/example-lib'`), and
-`packages/example-lib/src/index.test.ts`. On a tree with no `dist/`, bare `vp test run`
-fails the same way, so the gate builds before it checks. `pnpm test` is that build
-followed by `vp test run`, for running the suite on its own.
+The build comes first for two reasons. Two parts of the gate resolve
+`@monoprojects/example-lib` through its `exports`, which points at `dist/`: the type-aware
+`tsc` inside `vp check` (a clean tree reports `TS2307: Cannot find module
+'@monoprojects/example-lib'`) and `packages/example-lib/src/index.test.ts`; on a tree with
+no `dist/`, bare `vp test run` fails the same way. And a production build is the step that
+catches what the typecheck cannot see — a broken `vite.config.ts`, or an import
+`vite/client` types but `vite build` cannot resolve — so every app's `dist/` is now part of
+the gate too. `pnpm test` is just that library build followed by `vp test run`, for running
+the suite on its own.
 
 Same pattern elsewhere: `vp fmt` / `vp lint` / `vp test` are the built-ins;
 `vpr fmt`, `vpr lint`, `vpr test` run the repo's scripts.
@@ -255,7 +259,7 @@ vp dev apps/example-app       # starter           :5173
 vp build apps/tid             # that app → dist/
 vp run -r build               # every package
 vp check                      # fast gate
-pnpm check                    # full gate (build, vue-tsc, stories, tests)
+pnpm check                    # full gate (workspace build, vue-tsc, stories, tests)
 vp fmt --check                # formatting only, no writes
 vp test                       # vitest, workspace-wide
 vp exec vp pack               # library build with .d.ts, repo-pinned vp
