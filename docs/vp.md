@@ -130,10 +130,19 @@ pins 4318. Every other app lets Vite bump the port — if you see
 | oxlint + type-aware `tsc`                  | ✅         | ✅              |
 | `vue-tsc` per app (`.vue` typing)          | ❌         | ✅              |
 | `check:stories` (every export has a story) | ❌         | ✅              |
+| `pnpm test` / `vp test run` (80 tests)     | ❌         | ✅              |
 
 `vp check` is the fast loop: it cannot read SFCs, so it will not catch a Vue typing
-error. `pnpm check` is the gate that has to pass before you call work done — it runs
-`vp check` first, then each package's own `typecheck`, then the story gate.
+error. `pnpm check` is the gate that has to pass before you call work done — it builds
+`@monoprojects/example-lib`, runs `vp check`, then each package's own `typecheck`, the
+story gate, and finally the suite (`vp test run`).
+
+The build comes first because two parts of the gate resolve that package through its
+`exports`, which points at `dist/`: the type-aware `tsc` inside `vp check` (a clean tree
+reports `TS2307: Cannot find module '@monoprojects/example-lib'`), and
+`packages/example-lib/src/index.test.ts`. On a tree with no `dist/`, bare `vp test run`
+fails the same way, so the gate builds before it checks. `pnpm test` is that build
+followed by `vp test run`, for running the suite on its own.
 
 Same pattern elsewhere: `vp fmt` / `vp lint` / `vp test` are the built-ins;
 `vpr fmt`, `vpr lint`, `vpr test` run the repo's scripts.

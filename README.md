@@ -14,8 +14,14 @@ Use Node.js `^22.18.0 || ^24.11.0 || >=26.0.0` and pnpm. Then run:
 
 ```sh
 pnpm install
+git config core.hooksPath .githooks
 pnpm tid
 ```
+
+The second line is the one-off that wires the committed pre-commit hook: from then on
+`git commit` runs `pnpm check` and a red gate blocks the commit. `git commit --no-verify`
+skips it for a WIP commit. The same command runs in CI (`.github/workflows/check.yml`)
+on every push and pull request.
 
 ## Bare `vp` at the root
 
@@ -34,9 +40,9 @@ Bare `vp dev` / `build` / `preview` still work — they show a picker in a termi
 print the package list with the two ways to name one when there is no TTY.
 
 `vp check` is the fast gate (format + lint + `tsc`); `pnpm check` is the full one, adding
-`vue-tsc` per app and `check:stories`. Library builds with type declarations must use
-`pnpm build` or `vp exec vp pack` — the global `vite-plus` cannot resolve the workspace's
-`typescript`.
+`vue-tsc` per app, `check:stories` and the test suite. Library builds with type
+declarations must use `pnpm build` or `vp exec vp pack` — the global `vite-plus` cannot
+resolve the workspace's `typescript`.
 
 Full guide, including ports, the `pack` limitation and troubleshooting:
 **[`docs/vp.md`](docs/vp.md)**.
@@ -49,7 +55,7 @@ Full guide, including ports, the `pack` limitation and troubleshooting:
 - `pnpm build` builds packages in workspace dependency order.
 - `pnpm test` runs Vitest through Vite+ (`vp test`); test APIs are imported from `vite-plus/test`.
 - `pnpm lint` runs root Oxlint checks.
-- `pnpm check` runs Vite+ lint, formatting, and type-aware checks.
+- `pnpm check` runs Vite+ lint, formatting, and type-aware checks, then each app's typecheck, the story gate and `vp test run` — preceded by the `@monoprojects/example-lib` build those types and tests resolve through `dist/`.
 
 Use `pnpm --filter <workspace-name> <command>` to target a package. The Vue starter includes Vue Router, Pinia, Tailwind CSS, and Reka UI, an accessible unstyled component primitive library. Reusable components live in `packages/ui` and are documented with Storybook, where the toolbar switches palette and light/dark.
 

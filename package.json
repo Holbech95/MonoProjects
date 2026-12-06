@@ -10,7 +10,7 @@
     "build": "vp run -r build",
     "test": "vp run --filter @monoprojects/example-lib build && vp test run",
     "lint": "vp lint",
-    "check": "vp check && vp run --filter @monoprojects/tid-schema typecheck && vp run --filter @monoprojects/example-app typecheck && vp run --filter @monoprojects/tid typecheck && vp run --filter @monoprojects/ui check"
+    "check": "vp run --filter @monoprojects/example-lib build && vp check && vp run --filter @monoprojects/tid-schema typecheck && vp run --filter @monoprojects/example-app typecheck && vp run --filter @monoprojects/tid typecheck && vp run --filter @monoprojects/ui check && vp test run"
   },
   "devDependencies": {
     "vite-plus": "1.8.0"
