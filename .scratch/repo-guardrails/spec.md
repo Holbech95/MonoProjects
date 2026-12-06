@@ -3,8 +3,7 @@
 The four findings from the 2026-12-05 retro over the `tid` sessions that belong to this
 repo, plus the one decision that does not (the Hermes turn budget, raised to 300).
 
-Status: done — the four retro tickets are delivered (`issues/done/`); 05–06, filed by their
-reviews, remain open.
+Status: open — 06 remains. The four retro tickets and 05 are delivered (`issues/done/`).
 
 What each ticket buys:
 
@@ -14,7 +13,7 @@ What each ticket buys:
 | 02  | The gate runs the suite, and a commit runs the gate | a green gate that proves nothing about behaviour; docs drift after a run | done   |
 | 03  | The app's pure logic is under test, not just probed | the 3–4 review rounds ticket 08 spent on one fill function               | done   |
 | 04  | A doc claim the code can unpin is a check           | the dominant review-finding class across tickets 03–08                   | done   |
-| 05  | The production entry is the fourth port rule        | a `PORT=` typo serving an ephemeral port in production                   | open   |
+| 05  | The production entry is the fourth port rule        | a `PORT=` typo serving an ephemeral port in production                   | done   |
 | 06  | The gate can be green about a tree nobody commits   | a renamed package or a partial staging slipping past the gate            | open   |
 
 05 and 06 were filed by 01's and 02's reviews rather than cut from the retro: 05 is the one
