@@ -56,9 +56,10 @@ Full guide, including ports, the `pack` limitation and troubleshooting:
 - `pnpm build` builds packages in workspace dependency order.
 - `pnpm test` builds `example-lib` (its exports point at `dist/`) and then runs Vitest through Vite+ (`vp test run`); test APIs are imported from `vite-plus/test`.
 - `pnpm lint` runs root Oxlint checks.
-- `pnpm check` runs the workspace build (`vp run -r build`, every member's build in
-  dependency order), Vite+ lint, formatting and type-aware checks, then each package's
-  typecheck, the story gate and `vp test run`.
+- `pnpm check` runs the workspace build (`vp run -r build`, every package's build in
+  dependency order), `vp check` (format, lint, type-aware `tsc`), `typecheck` for
+  `tid-schema`, both apps and `ui` — whose `check` runs the story gate first — then
+  `vp test run`.
 
 Use `pnpm --filter <workspace-name> <command>` to target a package. The Vue starter includes Vue Router, Pinia, Tailwind CSS, and Reka UI, an accessible unstyled component primitive library. Reusable components live in `packages/ui` and are documented with Storybook, where the toolbar switches palette and light/dark.
 
