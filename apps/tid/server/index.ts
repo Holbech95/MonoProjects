@@ -4,11 +4,42 @@ import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { UNIT_PORT, resolvePort } from "../scripts/ports.ts";
 import { api } from "./app.ts";
 
 const distDir = resolve(dirname(fileURLToPath(import.meta.url)), "../dist");
-const port = Number(process.env.PORT ?? 4317);
 const host = process.env.HOST ?? "127.0.0.1";
+
+// This entry is the boot unit's, so it serves UNIT_PORT and nothing else: one
+// `db.json` has one writer, and a production server on another port beside the
+// unit is the corruption the dev scripts already refuse. `PORT` is still
+// validated — a typo stops the run — and a blank one is a misconfigured unit
+// line rather than "unset", so it fails loudly instead of falling back.
+const rawPort = process.env.PORT;
+
+if (rawPort !== undefined && rawPort.trim() === "") {
+  console.error(
+    `tid: PORT is set but empty; this entry serves ${UNIT_PORT} (one db.json, one writer).`,
+  );
+  process.exit(1);
+}
+
+let requested = UNIT_PORT;
+
+try {
+  requested = resolvePort(rawPort, UNIT_PORT);
+} catch (error) {
+  console.error(`tid: ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(1);
+}
+
+if (requested !== UNIT_PORT) {
+  console.error(
+    `tid: PORT=${requested} is ignored: this entry serves the unit's port ${UNIT_PORT} (one db.json, one writer).`,
+  );
+}
+
+const port = UNIT_PORT;
 
 const MIME_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -58,6 +89,21 @@ const server = createServer(async (request, response) => {
     "content-type": MIME_TYPES[extname(filePath)] ?? "application/octet-stream",
   });
   response.end(body);
+});
+
+server.on("error", (error) => {
+  const code = (error as NodeJS.ErrnoException).code;
+
+  if (code === "EADDRINUSE") {
+    console.error(
+      `tid: port ${port} is already taken — one db.json has one writer, and ${port} is the boot unit's.`,
+    );
+    console.error("tid: stop the other process, or the unit: systemctl --user stop tid");
+    process.exit(1);
+  }
+
+  console.error(`tid: cannot listen on ${host}:${port}: ${error.message}`);
+  process.exit(1);
 });
 
 server.listen(port, host, () => {

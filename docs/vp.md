@@ -155,12 +155,12 @@ Same pattern elsewhere: `vp fmt` / `vp lint` / `vp test` are the built-ins;
 
 ## 6. Ports in this repo
 
-| Port | What                                                | Started by                            |
-| ---- | --------------------------------------------------- | ------------------------------------- |
-| 4317 | `tid.service` (boot unit), `apps/tid` real-data dev | systemd, `pnpm tid`                   |
-| 4318 | `apps/tid` fixture                                  | `pnpm tid:mock`                       |
-| 5173 | `apps/example-app` dev                              | `vp dev apps/example-app`, `pnpm dev` |
-| 6006 | Storybook (`packages/ui`)                           | `pnpm --filter @monoprojects/ui dev`  |
+| Port | What                                                            | Started by                                                   |
+| ---- | --------------------------------------------------------------- | ------------------------------------------------------------ |
+| 4317 | `tid.service` (boot unit), `apps/tid` real-data dev and `start` | systemd, `pnpm tid`, `pnpm --filter @monoprojects/tid start` |
+| 4318 | `apps/tid` fixture                                              | `pnpm tid:mock`                                              |
+| 5173 | `apps/example-app` dev                                          | `vp dev apps/example-app`, `pnpm dev`                        |
+| 6006 | Storybook (`packages/ui`)                                       | `pnpm --filter @monoprojects/ui dev`                         |
 
 Find who is holding a port before blaming the config:
 
@@ -168,14 +168,17 @@ Find who is holding a port before blaming the config:
 ss -ltnp | grep -E ':(4317|4318|5173|6006)\b'
 ```
 
-4317 belongs to the boot unit and real-data dev; 4318 belongs to the fixture. Do
-not kill a port by its number: 4317 is a live app, and clearing it that way
-takes the unit down with the leftover server. The two `tid` entry points name
-the holder instead:
+4317 belongs to the boot unit, real-data dev and the production entry; 4318 belongs to
+the fixture. Do not kill a port by its number: 4317 is a live app, and clearing it that
+way takes the unit down with the leftover server. The `tid` entry points refuse instead
+of killing — the two dev scripts name the holder:
 
 - `pnpm tid` with the unit running names its pid and exits;
   `systemctl --user stop tid` is how 4317 is freed for real-data dev. Real-data
   dev is pinned to 4317 and ignores `PORT`.
+- `pnpm --filter @monoprojects/tid start` (the unit's own entry) serves 4317 and only
+  4317: a `PORT` that asks for another port is reported and ignored, a blank or invalid
+  one exits, and a taken 4317 exits with the one-writer rule and how to free it.
 - `pnpm tid:mock` with another fixture run live names that pid and exits; stop
   that pid, or give this run another port (`PORT=4319 pnpm tid:mock`). `PORT`
   moves the fixture only.

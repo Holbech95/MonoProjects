@@ -5,8 +5,8 @@
  * never run beside it: two writers on one `apps/tid/data/db.json` is corruption,
  * not convenience. The fixture takes 4318, so `pnpm tid:mock` runs beside the unit.
  *
- * Both `vite.config.ts` and the two entry scripts read the port from here, so the
- * port a script checked is always the port Vite binds.
+ * Both `vite.config.ts`, the two dev entry scripts and the production server read
+ * the port from here, so the port a script checked is always the port Vite binds.
  */
 export const UNIT_PORT = 4317;
 export const FIXTURE_PORT = 4318;

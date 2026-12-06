@@ -125,6 +125,12 @@ pnpm --filter @monoprojects/tid build
 pnpm --filter @monoprojects/tid start   # node server/index.ts
 ```
 
+This entry is the boot unit's and always serves 4317. `PORT` is validated first: a
+typo or a blank value exits with one `tid:` line, and a valid but different port is
+reported and ignored — one `data/db.json` has one writer, so a second production
+server beside the unit is corruption, not convenience. A 4317 that is already taken
+exits with a `tid:` line naming the rule instead of a stack trace.
+
 ## Language
 
 English and Danish, switched from the header or Settings → General. Every string
