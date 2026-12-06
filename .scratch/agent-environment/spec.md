@@ -4,7 +4,9 @@ The repo-side chore cut from the retro over the `repo-guardrails` session. The s
 chores (UI-walk mechanics, the double gate, formatting, the tracker pointer) live in
 `/home/mhj/Work/home/.scratch/agent-environment/`; they edit skills, not this repo.
 
-Status: open. Not a product queue — do not mix these into `.scratch/tid/`.
+Status: done — 2026-12-06; the one ticket is delivered at
+`issues/done/01-the-gate-builds.md`. Not a product queue — do not mix these into
+`.scratch/tid/`.
 
 | #   | Ticket                | What it closes                                          |
 | --- | --------------------- | ------------------------------------------------------- |
