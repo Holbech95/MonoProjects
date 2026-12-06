@@ -4,42 +4,29 @@ import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { UNIT_PORT, resolvePort } from "../scripts/ports.ts";
-import { api } from "./app.ts";
+import { resolveUnitPort } from "../scripts/ports.ts";
 
 const distDir = resolve(dirname(fileURLToPath(import.meta.url)), "../dist");
 const host = process.env.HOST ?? "127.0.0.1";
 
-// This entry is the boot unit's, so it serves UNIT_PORT and nothing else: one
-// `db.json` has one writer, and a production server on another port beside the
-// unit is the corruption the dev scripts already refuse. `PORT` is still
-// validated — a typo stops the run — and a blank one is a misconfigured unit
-// line rather than "unset", so it fails loudly instead of falling back.
-const rawPort = process.env.PORT;
-
-if (rawPort !== undefined && rawPort.trim() === "") {
-  console.error(
-    `tid: PORT is set but empty; this entry serves ${UNIT_PORT} (one db.json, one writer).`,
-  );
+/** One `tid:` line per problem, a non-zero exit, and no stack trace. */
+function fail(...lines: string[]): never {
+  for (const line of lines) console.error(`tid: ${line}`);
   process.exit(1);
 }
 
-let requested = UNIT_PORT;
-
-try {
-  requested = resolvePort(rawPort, UNIT_PORT);
-} catch (error) {
-  console.error(`tid: ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
+/** The unit's rule lives in `resolveUnitPort`; a bad `PORT` stops the boot here. */
+function resolveUnitPortOrExit(raw: string | undefined) {
+  try {
+    return resolveUnitPort(raw);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
 }
 
-if (requested !== UNIT_PORT) {
-  console.error(
-    `tid: PORT=${requested} is ignored: this entry serves the unit's port ${UNIT_PORT} (one db.json, one writer).`,
-  );
-}
+const unitPort = resolveUnitPortOrExit(process.env.PORT);
 
-const port = UNIT_PORT;
+for (const note of unitPort.notes) console.error(`tid: ${note}`);
 
 const MIME_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -52,6 +39,10 @@ const MIME_TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+// `app.ts` builds the API at load time — it reads `data/db.json` and may rewrite
+// the materialised ledger — so the import is dynamic: a refused PORT must not
+// reach that code on its way out.
+const { api } = await import("./app.ts");
 const apiListener = getRequestListener(api.app.fetch);
 
 async function resolveStaticPath(urlPath: string): Promise<string | null> {
@@ -95,17 +86,15 @@ server.on("error", (error) => {
   const code = (error as NodeJS.ErrnoException).code;
 
   if (code === "EADDRINUSE") {
-    console.error(
-      `tid: port ${port} is already taken — one db.json has one writer, and ${port} is the boot unit's.`,
+    fail(
+      `port ${unitPort.port} is already taken — one db.json has one writer, so a second server beside the unit is corruption.`,
+      `find the holder with ss -ltnp | grep :${unitPort.port}; never kill by port, the unit is a live app.`,
     );
-    console.error("tid: stop the other process, or the unit: systemctl --user stop tid");
-    process.exit(1);
   }
 
-  console.error(`tid: cannot listen on ${host}:${port}: ${error.message}`);
-  process.exit(1);
+  fail(`cannot listen on ${host}:${unitPort.port}: ${error.message}`);
 });
 
-server.listen(port, host, () => {
-  console.log(`tid (${api.mode}) on http://${host}:${port}`);
+server.listen(unitPort.port, host, () => {
+  console.log(`tid (${api.mode}) on http://${host}:${unitPort.port}`);
 });

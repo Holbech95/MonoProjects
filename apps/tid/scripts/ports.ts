@@ -5,8 +5,9 @@
  * never run beside it: two writers on one `apps/tid/data/db.json` is corruption,
  * not convenience. The fixture takes 4318, so `pnpm tid:mock` runs beside the unit.
  *
- * Both `vite.config.ts`, the two dev entry scripts and the production server read
- * the port from here, so the port a script checked is always the port Vite binds.
+ * `vite.config.ts` and the two dev entry scripts read the port from here, so the
+ * port a script checked is always the port Vite binds. The production server
+ * (`server/index.ts`) takes `UNIT_PORT` from here too, through `resolveUnitPort`.
  */
 export const UNIT_PORT = 4317;
 export const FIXTURE_PORT = 4318;
@@ -30,4 +31,36 @@ export function resolvePort(raw: string | undefined, fallback: number): number {
   }
 
   return port;
+}
+
+/** What the unit's entry serves, and anything the caller should say about `PORT`. */
+export interface UnitPort {
+  port: number;
+  notes: string[];
+}
+
+/**
+ * The unit entry's rule: `server/index.ts` serves `UNIT_PORT` and nothing else,
+ * because one `db.json` has one writer and a second production server beside the
+ * unit is corruption. `PORT` is still validated — a typo stops the run — and a
+ * blank one is a misconfigured unit line rather than "unset", so it stops the run
+ * too; a valid port for somewhere else comes back as a note and is ignored.
+ */
+export function resolveUnitPort(raw: string | undefined): UnitPort {
+  if (raw !== undefined && raw.trim() === "") {
+    throw new Error(
+      `PORT is set but empty; this entry serves ${UNIT_PORT} (one db.json, one writer).`,
+    );
+  }
+
+  const requested = resolvePort(raw, UNIT_PORT);
+
+  if (requested === UNIT_PORT) return { port: UNIT_PORT, notes: [] };
+
+  return {
+    port: UNIT_PORT,
+    notes: [
+      `PORT=${requested} is ignored: this entry serves the unit's port ${UNIT_PORT} (one db.json, one writer).`,
+    ],
+  };
 }

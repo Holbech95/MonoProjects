@@ -150,7 +150,8 @@ the same date wins.
 `deploy/tid.service` serves the built app on `127.0.0.1:4317` and restarts it if
 it dies. It owns 4317: while it runs, `pnpm tid` (real-data dev) says so and
 exits, and `pnpm tid:mock` runs beside it on 4318. Build first — the unit serves
-`dist/`, not the dev server.
+`dist/`, not the dev server. The entry pins 4317 itself, so the unit's
+`Environment=PORT=4317` declares that port rather than setting it.
 
 ```sh
 pnpm --filter @monoprojects/tid build
@@ -203,6 +204,7 @@ the server's own `data/backups/` rotation stays local to the machine.
 | `scripts/dev.ts`            | Real-data dev: refuses 4317 while `tid.service` holds it      |
 | `scripts/mock-dev.ts`       | Fixture entry: seeds, starts, waits for `/api/health`         |
 | `scripts/port-preflight.ts` | Who holds a port, and whether `tid.service` owns it           |
+| `scripts/ports.ts`          | The two ports, and each entry point's rule for reading them   |
 | `scripts/mock-db.ts`        | Deterministic fixture generator                               |
 | `scripts/sanity.ts`         | Hand-check: one window's lots and months from the JSON file   |
 | `deploy/tid.service`        | systemd user unit that serves `dist/` on 4317                 |
