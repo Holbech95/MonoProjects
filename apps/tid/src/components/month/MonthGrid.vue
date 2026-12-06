@@ -21,9 +21,9 @@ import { formatDay, formatShortDay } from "../../lib/format";
 import {
   blankWorkEntry,
   gridDefaults,
+  planFill,
   readCell,
   withBreakResolved,
-  writeCell,
 } from "../../lib/grid";
 import { useDatabaseStore } from "../../stores/db";
 import { cellColumn, GRID_COLUMN_COUNT, GRID_HEADER, GRID_READONLY_COUNT } from "./columns";
@@ -419,32 +419,21 @@ function fillSelection(): void {
 
   const value = readCell(entry, source.segment, column) as string | number | null;
 
-  const working = new Map<ISODate, EntryInput | null>();
-
-  for (let row = from; row <= to; row += 1) {
-    const plan = rowPlan.value.get(row);
-    if (!plan) continue;
-
-    const current = working.has(plan.date)
-      ? (working.get(plan.date) ?? null)
-      : props.session.entryFor(plan.date);
-
-    // Clearing a null down the range only clears rows that have something to
-    // clear: `writeCell` would otherwise seed an empty day with a full
-    // 08:00–16:00 row, and "no task" would book eight hours.
-    if (current === null && value === null) continue;
-
-    working.set(
-      plan.date,
-      writeCell(current, plan.segment, column, value, {
-        date: plan.date,
-        norm: normFor(plan.date),
-        break: breakRuleFor(plan.date),
-        defaults: defaults.value,
-        offices: offices.value,
-      }),
-    );
-  }
+  const working = planFill(
+    from,
+    to,
+    (row) => rowPlan.value.get(row),
+    (date) => props.session.entryFor(date),
+    column,
+    value,
+    (date) => ({
+      date,
+      norm: normFor(date),
+      break: breakRuleFor(date),
+      defaults: defaults.value,
+      offices: offices.value,
+    }),
+  );
 
   props.session.editMany(`Fill ${column}`, working);
 }

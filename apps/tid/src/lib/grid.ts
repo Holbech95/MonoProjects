@@ -625,3 +625,49 @@ export function canonical(value: unknown): string {
 export function sameInput(left: EntryInput | null, right: EntryInput | null): boolean {
   return canonical(left) === canonical(right);
 }
+
+// ── filling a range ────────────────────────────────────────
+/** One rendered row: the day it edits and which of its segments. */
+export interface FillRow {
+  date: ISODate;
+  segment: number;
+}
+
+/**
+ * Ctrl+Enter's plan: the anchor cell's `value` written down rows `from`–`to`,
+ * one map entry per date, ready for `editMany`.
+ *
+ * The table owns row numbers and the day's norm; this owns the fill rule. The
+ * null guard below belongs here rather than in `writeCell`: the model seeds a
+ * blank 08:00–16:00 day from nothing (see `sameInput(null, blankWorkEntry(…))`),
+ * so a `null` fill would book eight hours on every unlogged row it touched. It
+ * is the caller that knows a fill should skip those rows, and this is the
+ * caller's code — moved here from `MonthGrid.vue` so a test can pin it.
+ */
+export function planFill(
+  from: number,
+  to: number,
+  rowAt: (row: number) => FillRow | undefined,
+  entryFor: (date: ISODate) => EntryInput | null,
+  column: GridColumn,
+  value: string | number | null,
+  contextFor: (date: ISODate) => GridContext,
+): Map<ISODate, EntryInput | null> {
+  const working = new Map<ISODate, EntryInput | null>();
+
+  for (let row = from; row <= to; row += 1) {
+    const plan = rowAt(row);
+    if (!plan) continue;
+
+    const current = working.has(plan.date) ? (working.get(plan.date) ?? null) : entryFor(plan.date);
+
+    // Clearing a null down the range only clears rows that have something to
+    // clear: `writeCell` would otherwise seed an empty day with a full
+    // 08:00–16:00 row, and "no task" would book eight hours.
+    if (current === null && value === null) continue;
+
+    working.set(plan.date, writeCell(current, plan.segment, column, value, contextFor(plan.date)));
+  }
+
+  return working;
+}

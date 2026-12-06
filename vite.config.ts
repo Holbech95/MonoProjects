@@ -31,7 +31,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["packages/**/*.test.ts"],
+    include: ["packages/**/*.test.ts", "apps/**/*.test.ts"],
   },
   pack: {
     entry: ["src/index.ts"],
