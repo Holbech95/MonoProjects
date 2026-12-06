@@ -2,18 +2,16 @@ name: check
 
 # The same command the pre-commit hook runs — not a second variant of it.
 on:
-  # `main` on push, plus every pull request: a branch push that has a PR open is
-  # already covered by the pull_request run, so it does not run twice.
   push:
-    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
-# A superseded run on the same ref is wasted runner time; cancel it.
+# A branch push that has a PR open would otherwise run twice (push + pull_request):
+# both resolve to the same head branch here, so the later run cancels the earlier.
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
