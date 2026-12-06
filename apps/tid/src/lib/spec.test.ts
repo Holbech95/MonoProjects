@@ -18,8 +18,8 @@ import { GRID_HEADER, type GridHeaderColumn } from "../components/month/columns"
  * code ids was the other option; it would have made the spec a schema table.
  *
  * `SPEC` is resolved from this file's location rather than `process.cwd()`: the
- * suite runs from the repo root, and a path anchored to the test holds wherever
- * it is invoked from.
+ * path then holds whether the suite is started from the repo root, from
+ * `apps/tid`, or one file at a time.
  */
 
 const SPEC = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../.scratch/tid/spec.md");

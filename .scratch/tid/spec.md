@@ -2,7 +2,7 @@
 
 Local, single-user time registration for one person's work hours. Vue 3 SPA + a small Node server + one JSON file on disk. No auth, no cloud, no multi-user.
 
-Status: **partly built.** Tickets 01–08 are delivered and sit in [`issues/done/`](issues/done/) — scaffold, settings, the month grid, arithmetic and views, travel and SKAT, Danish and boot, month-only days, Type before times; 09–18 are open in [`issues/`](issues/).
+Status: **partly built.** Tickets 01–08 are delivered and sit in [`issues/done/`](issues/done/) — scaffold, settings, the month grid, arithmetic and views, travel and SKAT, Danish rules with the holiday generator and the Drive backup, month-only days, Type before times; 09–18 are open in [`issues/`](issues/).
 
 Diagrams of the runtime flow: [`data-flow.md`](data-flow.md).
 
@@ -367,6 +367,6 @@ Acceptance: `pnpm tid:mock:reset && pnpm tid:mock` shows the badge, September re
 - Package names `@monoprojects/tid` and `@monoprojects/tid-schema`; port **4317**; data at `apps/tid/data/db.json`.
 - i18n is a 40-line `t()` composable, not `vue-i18n`.
 - This spec lives at `.scratch/tid/spec.md` **in MonoProjects** (the owning repo), following the same convention as the home repo.
-- Tests cover the pure arithmetic in `tid-schema` only; no component or end-to-end suite in v1.
+- Tests cover the pure arithmetic in `tid-schema` and the app's pure modules (`lib/grid.ts`, `lib/calc.ts`, and the §5 column order); no component or end-to-end suite in v1.
 
-Out of scope for v1: systemd boot service, PWA/mobile, CSV/PDF anywhere, DKK amounts, multi-user, auth.
+Out of scope for v1: PWA/mobile, CSV/PDF anywhere, DKK amounts, multi-user, auth — the systemd boot service left this list with ticket 06.
