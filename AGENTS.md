@@ -12,11 +12,12 @@ under `packages/`. The one real product so far is `apps/tid` (local time registr
 
 ## Gates
 
-`pnpm check` is the gate: the `@monoprojects/example-lib` build (its exports point at
-`dist/`), `vp check` (oxfmt + oxlint + type-aware `tsc`), `vue-tsc` per app,
-`check:stories`, then `vp test run`. `vp check` alone cannot read `.vue` files, so it is
-the fast loop, not the gate. Keep `pnpm build` green. `.githooks/pre-commit` runs the gate
-on every commit (wire it once with `git config core.hooksPath .githooks`), and
+`pnpm check` is the gate: the workspace build (`vp run -r build`: every package's
+production build in dependency order, which also puts `@monoprojects/example-lib`'s `dist/`
+exports in place for the type-aware `tsc`), `vp check` (oxfmt + oxlint + type-aware `tsc`),
+`vue-tsc` per app, `check:stories`, then `vp test run`. `vp check` alone cannot read `.vue`
+files, so it is the fast loop, not the gate. `.githooks/pre-commit` runs the gate on every
+commit (wire it once with `git config core.hooksPath .githooks`), and
 `.github/workflows/check.yml` runs the same command on push and PR.
 
 Library builds that emit `.d.ts` must go through pnpm (`pnpm build`,
