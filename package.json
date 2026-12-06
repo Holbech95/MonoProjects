@@ -9,10 +9,10 @@
     "tid:mock:reset": "pnpm --filter @monoprojects/tid mock:reset",
     "build": "vp run -r build",
     "test": "sh scripts/gate-lock.sh test",
-    "test:steps": "vp run --filter @monoprojects/example-lib build && vp test run",
+    "test:steps": "vp run -r build && vp test run",
     "lint": "vp lint",
     "check": "sh scripts/gate-lock.sh check",
-    "check:steps": "vp run -r build && vp check && vp run -r typecheck && vp run -r check:stories && vp test run"
+    "check:steps": "node scripts/assert-typechecks.mjs && vp run -r build && vp check && vp run -r typecheck && vp run -r check:stories && vp test run"
   },
   "devDependencies": {
     "vite-plus": "1.8.0"

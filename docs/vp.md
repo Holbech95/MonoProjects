@@ -134,23 +134,29 @@ pins 4318. Every other app lets Vite bump the port — if you see
 | `pnpm test` / `vp test run` (the suite)    | ❌         | ✅              |
 
 `vp check` is the fast loop: it cannot read SFCs, so it will not catch a Vue typing
-error. `pnpm check` is the gate that has to pass before you call work done — it runs the
-workspace build (`vp run -r build`), `vp check`, a `typecheck` for every package that has
-one, every package's `check:stories`, and finally the suite (`vp test run`).
+error. `pnpm check` is the gate that has to pass before you call work done — it asserts
+that every package with a `tsconfig.json` declares a `typecheck`
+(`scripts/assert-typechecks.mjs`), then runs the workspace build (`vp run -r build`),
+`vp check`, a `typecheck` for every package that has one, every package's `check:stories`,
+and finally the suite (`vp test run`).
 
 Every step names a script or a workspace-wide run, never a package. `vp run --filter <name>`
 and `pnpm --filter <name> run` both print "No packages matched" and **exit 0**, so one
 renamed package would shrink the gate without reddening it. `vp run -r <script>` runs the
 script wherever it exists, in dependency order, and fails when it exists nowhere
-(`error: Task "<script>" not found`).
+(`error: Task "<script>" not found`); a script that survives in one package but not another
+is what the tsconfig assertion above catches.
 
-The gate is serialized, and so is `pnpm test`. The first step writes
-`packages/example-lib/dist/`, which the type-aware `tsc`, the story gate and the suite read
-through that package's `exports`, so two runs on one tree tear each other's output and a
-clean tree comes back red. Both scripts take a `flock` on the git directory's `gate.lock`
+The gate is serialized, and so is `pnpm test`. The workspace build writes
+`packages/example-lib/dist/`, which the type-aware `tsc` and the suite read through that
+package's `exports`, so two runs on one tree tear each other's output and a clean tree comes
+back red. `pnpm check` and `pnpm test` take a `flock` on the git directory's `gate.lock`
 through `scripts/gate-lock.sh`; a second run waits up to fifteen minutes for the first, and
-a run that waits longer exits 75 instead of racing. The lock file needs no ignore entry —
-it lives in `.git/` — and each worktree gets its own.
+a run that waits longer exits 75 instead of racing. The lock file needs no ignore entry — it
+lives in `.git/` — and each worktree gets its own. The build alone is not locked: the root's
+`build` script is itself `vp run -r build`, so wrapping it deadlocks on its own recursion.
+A bare `vp run -r build` or `pnpm build` beside a running gate is therefore the one race
+left, and the cost is a red gate that passes on the next run.
 
 At commit time `.githooks/pre-commit` runs `pnpm check` and refuses a tree holding unstaged
 or untracked files: the gate read the working tree, and a commit that is only part of it can
@@ -281,7 +287,7 @@ vp dev apps/example-app       # starter           :5173
 vp build apps/tid             # that app → dist/
 vp run -r build               # every package
 vp check                      # fast gate
-pnpm check                    # full gate (workspace build, vue-tsc, stories, tests)
+pnpm check                    # full gate (workspace build, typechecks, stories, tests)
 vp fmt --check                # formatting only, no writes
 vp test                       # vitest, workspace-wide
 vp exec vp pack               # library build with .d.ts, repo-pinned vp

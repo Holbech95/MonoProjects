@@ -58,12 +58,14 @@ Full guide, including ports, the `pack` limitation and troubleshooting:
 - `pnpm tid` starts `apps/tid` (time registration) on http://127.0.0.1:4317 — real data, on the port the boot unit `tid.service` owns, so with the unit running it names the unit and exits.
 - `pnpm tid:mock`, `pnpm tid:mock:seed`, `pnpm tid:mock:reset` run the same app against deterministic fixtures in `apps/tid/data-mock/`; the fixture serves on http://127.0.0.1:4318 and runs beside the unit.
 - `pnpm build` builds packages in workspace dependency order.
-- `pnpm test` builds `example-lib` (its exports point at `dist/`) and then runs Vitest through Vite+ (`vp test run`); test APIs are imported from `vite-plus/test`.
+- `pnpm test` builds the workspace (`vp run -r build`, which puts `example-lib`'s `dist/`
+  in place for its `exports`) and then runs Vitest through Vite+ (`vp test run`); test APIs
+  are imported from `vite-plus/test`.
 - `pnpm lint` runs root Oxlint checks.
 - `pnpm check` runs the workspace build (`vp run -r build`, every package's build in
-  dependency order), `vp check` (format, lint, type-aware `tsc`), `typecheck` for
-  `tid-schema`, both apps and `ui` — whose `check` runs the story gate first — then
-  `vp test run`.
+  dependency order), `vp check` (format, lint, type-aware `tsc`), a `typecheck` in every
+  package that has a tsconfig, every package's `check:stories`, then `vp test run`. A
+  package with a tsconfig but no `typecheck` script reddens the gate before it starts.
 
 Use `pnpm --filter <workspace-name> <command>` to target a package. The Vue starter includes Vue Router, Pinia, Tailwind CSS, and Reka UI, an accessible unstyled component primitive library. Reusable components live in `packages/ui` and are documented with Storybook, where the toolbar switches palette and light/dark.
 
