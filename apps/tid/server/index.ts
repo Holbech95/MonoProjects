@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { resolveUnitPort } from "../scripts/ports.ts";
+import { UNIT_PORT, unitPortNotes } from "../scripts/ports.ts";
 
 const distDir = resolve(dirname(fileURLToPath(import.meta.url)), "../dist");
 const host = process.env.HOST ?? "127.0.0.1";
@@ -15,18 +15,16 @@ function fail(...lines: string[]): never {
   process.exit(1);
 }
 
-/** The unit's rule lives in `resolveUnitPort`; a bad `PORT` stops the boot here. */
-function resolveUnitPortOrExit(raw: string | undefined) {
+/** The unit's rule lives in `unitPortNotes`; a bad `PORT` stops the boot here. */
+function unitPortNotesOrExit(raw: string | undefined): string[] {
   try {
-    return resolveUnitPort(raw);
+    return unitPortNotes(raw);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
 }
 
-const unitPort = resolveUnitPortOrExit(process.env.PORT);
-
-for (const note of unitPort.notes) console.error(`tid: ${note}`);
+for (const note of unitPortNotesOrExit(process.env.PORT)) console.error(`tid: ${note}`);
 
 const MIME_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -42,7 +40,15 @@ const MIME_TYPES: Record<string, string> = {
 // `app.ts` builds the API at load time — it reads `data/db.json` and may rewrite
 // the materialised ledger — so the import is dynamic: a refused PORT must not
 // reach that code on its way out.
-const { api } = await import("./app.ts");
+let apiModule: typeof import("./app.ts");
+
+try {
+  apiModule = await import("./app.ts");
+} catch (error) {
+  fail(`could not load the API: ${error instanceof Error ? error.message : String(error)}`);
+}
+
+const { api } = apiModule;
 const apiListener = getRequestListener(api.app.fetch);
 
 async function resolveStaticPath(urlPath: string): Promise<string | null> {
@@ -87,14 +93,14 @@ server.on("error", (error) => {
 
   if (code === "EADDRINUSE") {
     fail(
-      `port ${unitPort.port} is already taken — one db.json has one writer, so a second server beside the unit is corruption.`,
-      `find the holder with ss -ltnp | grep :${unitPort.port}; never kill by port, the unit is a live app.`,
+      `port ${UNIT_PORT} is already taken — one db.json has one writer, so a second server here would corrupt it.`,
+      `find the holder with ss -ltnp | grep :${UNIT_PORT}; stop that pid, never kill by port.`,
     );
   }
 
-  fail(`cannot listen on ${host}:${unitPort.port}: ${error.message}`);
+  fail(`cannot listen on ${host}:${UNIT_PORT}: ${error.message}`);
 });
 
-server.listen(unitPort.port, host, () => {
-  console.log(`tid (${api.mode}) on http://${host}:${unitPort.port}`);
+server.listen(UNIT_PORT, host, () => {
+  console.log(`tid (${api.mode}) on http://${host}:${UNIT_PORT}`);
 });

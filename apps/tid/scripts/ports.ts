@@ -33,12 +33,6 @@ export function resolvePort(raw: string | undefined, fallback: number): number {
   return port;
 }
 
-/** What the unit's entry serves, and anything the caller should say about `PORT`. */
-export interface UnitPort {
-  port: number;
-  notes: string[];
-}
-
 /**
  * The unit entry's rule: `server/index.ts` serves `UNIT_PORT` and nothing else,
  * because one `db.json` has one writer and a second production server beside the
@@ -46,7 +40,7 @@ export interface UnitPort {
  * blank one is a misconfigured unit line rather than "unset", so it stops the run
  * too; a valid port for somewhere else comes back as a note and is ignored.
  */
-export function resolveUnitPort(raw: string | undefined): UnitPort {
+export function unitPortNotes(raw: string | undefined): string[] {
   if (raw !== undefined && raw.trim() === "") {
     throw new Error(
       `PORT is set but empty; this entry serves ${UNIT_PORT} (one db.json, one writer).`,
@@ -55,12 +49,9 @@ export function resolveUnitPort(raw: string | undefined): UnitPort {
 
   const requested = resolvePort(raw, UNIT_PORT);
 
-  if (requested === UNIT_PORT) return { port: UNIT_PORT, notes: [] };
+  if (requested === UNIT_PORT) return [];
 
-  return {
-    port: UNIT_PORT,
-    notes: [
-      `PORT=${requested} is ignored: this entry serves the unit's port ${UNIT_PORT} (one db.json, one writer).`,
-    ],
-  };
+  return [
+    `PORT=${requested} is ignored: this entry serves the unit's port ${UNIT_PORT} (one db.json, one writer).`,
+  ];
 }
