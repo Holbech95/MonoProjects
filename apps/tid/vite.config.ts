@@ -3,10 +3,13 @@ import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite-plus";
 
 import { tidApi } from "./server/dev-plugin.ts";
+import { FIXTURE_PORT, resolvePort, UNIT_PORT } from "./scripts/ports.ts";
 
-// 4317 belongs to `tid.service` (the boot unit) and stays real-data dev's port.
-// The fixture gets 4318 so it can run beside the unit; `PORT` still wins.
-const port = Number(process.env.PORT ?? (process.env.TID_MODE === "mock" ? 4318 : 4317));
+// Real-data dev is pinned to 4317, the port `tid.service` owns: moving it would let a
+// second writer run beside the unit on the same `apps/tid/data/db.json`. Only the
+// fixture may take another port, and `PORT` still wins there.
+const fixture = process.env.TID_MODE === "mock";
+const port = fixture ? resolvePort(process.env.PORT, FIXTURE_PORT) : UNIT_PORT;
 
 export default defineConfig({
   plugins: [vue(), tailwindcss(), tidApi()],

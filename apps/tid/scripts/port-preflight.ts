@@ -76,7 +76,7 @@ export function describeHolder(holder: PortHolder): string {
   return holder.command === null ? `pid ${holder.pid}` : `pid ${holder.pid} (${holder.command})`;
 }
 
-export function unitMainPid(unit: string = TID_UNIT): number | null {
+function unitMainPid(unit: string = TID_UNIT): number | null {
   const pid = toNumber(
     probe("systemctl", ["--user", "show", unit, "-p", "MainPID", "--value"]).trim(),
   );
@@ -116,20 +116,4 @@ export function unitOwnsPid(pid: number, unit: string = TID_UNIT): boolean {
   } catch {
     return false;
   }
-}
-
-/** `PORT` wins when set; otherwise the mode's own port. Bad values stop the run. */
-export function portFromEnv(fallback: number): number {
-  const raw = process.env.PORT;
-
-  if (raw === undefined || raw.trim() === "") return fallback;
-
-  const port = Number(raw);
-
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-    console.error(`tid: PORT must be a TCP port number, got "${raw}".`);
-    process.exit(1);
-  }
-
-  return port;
 }

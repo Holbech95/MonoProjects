@@ -3,64 +3,70 @@
  *
  *   node scripts/dev.ts
  *
- * With the unit running, 4317 belongs to it. Say so and stop, rather than
- * killing a live app or letting Vite throw a stack trace over a port it cannot
- * have. The fixture has a port of its own — `pnpm tid:mock` on 4318 — so the
- * two can run at the same time.
+ * Real-data dev is pinned to 4317 and ignores `PORT`: moving it would let a second
+ * writer run beside the unit on the same `apps/tid/data/db.json`, which is
+ * corruption, not convenience. With the unit running the port is the unit's, so
+ * this says so and stops instead of killing a live app or letting Vite throw a
+ * stack trace. The fixture has a port of its own — `pnpm tid:mock` on 4318 — so
+ * the two can run at the same time.
  */
-import { spawn } from "node:child_process";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
+import { FIXTURE_PORT, UNIT_PORT } from "./ports.ts";
 import {
   describeHolder,
   findPortHolder,
-  portFromEnv,
   TID_UNIT,
   unitIsActive,
   unitOwnsPid,
 } from "./port-preflight.ts";
+import { runVpDev } from "./vp-dev.ts";
 
-const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** The child's env: real mode, and `PORT` fixed so Vite binds the port checked below. */
+function realDataEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
 
-/** The unit's own port; `deploy/tid.service` pins `PORT=4317`. */
-const UNIT_PORT = 4317;
+  delete env.TID_MODE;
+  delete env.TID_DATA_DIR;
 
-const port = portFromEnv(UNIT_PORT);
-const holder = findPortHolder(port);
-const unitOwnsThePort =
-  port === UNIT_PORT &&
-  unitIsActive() &&
-  (holder === null || holder.pid === null || unitOwnsPid(holder.pid));
+  return { ...env, PORT: String(UNIT_PORT) };
+}
 
-if (unitOwnsThePort) {
-  console.error(`tid: port ${port} belongs to ${TID_UNIT}.service (the boot unit).`);
+const askedForPort = process.env.PORT?.trim() ?? "";
+
+if (askedForPort !== "" && Number(askedForPort) !== UNIT_PORT) {
+  console.error(`tid: real-data dev is pinned to ${UNIT_PORT}; PORT=${askedForPort} is ignored.`);
+}
+
+const holder = findPortHolder(UNIT_PORT);
+
+// A unit that is active but not yet listening will take 4317 on its next restart,
+// so its port counts as taken either way.
+const unitHoldsThePort =
+  unitIsActive() && (holder === null || holder.pid === null || unitOwnsPid(holder.pid));
+
+if (unitHoldsThePort) {
+  console.error(`tid: port ${UNIT_PORT} belongs to ${TID_UNIT}.service (the boot unit).`);
 
   if (holder !== null) console.error(`tid: it is held by ${describeHolder(holder)}.`);
 
   console.error(`tid: real-data dev needs the port free: systemctl --user stop ${TID_UNIT}`);
-  console.error("tid: the fixture runs beside the unit instead: pnpm tid:mock (port 4318)");
+  console.error(
+    `tid: the fixture runs beside the unit instead: pnpm tid:mock (port ${FIXTURE_PORT})`,
+  );
   process.exit(1);
 }
 
 if (holder !== null) {
-  console.error(`tid: port ${port} is already held by ${describeHolder(holder)}.`);
-  console.error("tid: stop that process, or run the fixture instead: pnpm tid:mock (port 4318)");
+  console.error(`tid: port ${UNIT_PORT} is already held by ${describeHolder(holder)}.`);
+  console.error(
+    `tid: stop that process, or run the fixture instead: pnpm tid:mock (port ${FIXTURE_PORT})`,
+  );
   process.exit(1);
 }
 
-const server = spawn("vp", ["dev"], { cwd: APP_DIR, stdio: "inherit" });
-
-server.on("error", (error) => {
-  console.error(`tid: could not start \`vp dev\`: ${error.message}`);
-  process.exit(1);
+runVpDev({
+  env: realDataEnv(),
+  onError: (error) => {
+    console.error(`tid: could not start \`vp dev\`: ${error.message}`);
+    process.exit(1);
+  },
 });
-
-server.on("exit", (code, signal) => {
-  // A Ctrl-C that stopped the server is a clean stop, not a failed script.
-  process.exitCode = signal === null ? (code ?? 1) : 0;
-});
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => server.kill(signal));
-}

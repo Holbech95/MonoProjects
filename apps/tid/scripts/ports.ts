@@ -1,0 +1,32 @@
+/**
+ * The two ports `apps/tid` uses, in one place.
+ *
+ * 4317 belongs to `tid.service`, the boot unit, and to real-data dev, which must
+ * never run beside it: two writers on one `apps/tid/data/db.json` is corruption,
+ * not convenience. The fixture takes 4318, so `pnpm tid:mock` runs beside the unit.
+ *
+ * Both `vite.config.ts` and the two entry scripts read the port from here, so the
+ * port a script checked is always the port Vite binds.
+ */
+export const UNIT_PORT = 4317;
+export const FIXTURE_PORT = 4318;
+
+/** The fixture's mode and data directory; spread into every seed and dev call. */
+export const FIXTURE_ENV = { TID_MODE: "mock", TID_DATA_DIR: "./data-mock" } as const;
+
+/**
+ * `PORT` wins when it holds a valid TCP port; otherwise `fallback` is used.
+ * A set-but-empty value counts as unset: `Number("")` is 0, which would ask the
+ * OS for an ephemeral port that the preflight never checked.
+ */
+export function resolvePort(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
+
+  const port = Number(raw);
+
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error(`PORT must be a TCP port number, got "${raw}".`);
+  }
+
+  return port;
+}

@@ -158,9 +158,11 @@ takes the unit down with the leftover server. The two `tid` entry points name
 the holder instead:
 
 - `pnpm tid` with the unit running names its pid and exits;
-  `systemctl --user stop tid` is how 4317 is freed for real-data dev.
+  `systemctl --user stop tid` is how 4317 is freed for real-data dev. Real-data
+  dev is pinned to 4317 and ignores `PORT`.
 - `pnpm tid:mock` with another fixture run live names that pid and exits; stop
-  that pid, or give this run another port (`PORT=4319 pnpm tid:mock`).
+  that pid, or give this run another port (`PORT=4319 pnpm tid:mock`). `PORT`
+  moves the fixture only.
 
 Kill by pid, not by port: `vp dev` runs the server in a child process, so killing the
 `vp` wrapper alone can leave the port held. And never `pkill -f <path>` — the pattern

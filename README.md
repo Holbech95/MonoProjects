@@ -44,8 +44,8 @@ Full guide, including ports, the `pack` limitation and troubleshooting:
 ## Workspace commands
 
 - `pnpm dev` starts `apps/example-app`.
-- `pnpm tid` starts `apps/tid` (time registration) on http://127.0.0.1:4317.
-- `pnpm tid:mock`, `pnpm tid:mock:seed`, `pnpm tid:mock:reset` run the same app against deterministic fixtures in `apps/tid/data-mock/`.
+- `pnpm tid` starts `apps/tid` (time registration) on http://127.0.0.1:4317 — real data, on the port the boot unit `tid.service` owns, so with the unit running it names the unit and exits.
+- `pnpm tid:mock`, `pnpm tid:mock:seed`, `pnpm tid:mock:reset` run the same app against deterministic fixtures in `apps/tid/data-mock/`; the fixture serves on http://127.0.0.1:4318 and runs beside the unit.
 - `pnpm build` builds packages in workspace dependency order.
 - `pnpm test` runs Vitest through Vite+ (`vp test`); test APIs are imported from `vite-plus/test`.
 - `pnpm lint` runs root Oxlint checks.

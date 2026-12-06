@@ -110,11 +110,13 @@ pnpm tid:mock:reset      # (re)seed deterministic fixtures only
 4317 belongs to `tid.service`, the boot unit, so real-data dev cannot borrow it:
 `pnpm tid` names the unit's pid and exits instead of killing a live app. Stop the
 unit for real-data dev (`systemctl --user stop tid`); the fixture has a port of
-its own, 4318, and `pnpm tid:mock` runs beside the unit. Both entry points take
-`PORT` as an override (`PORT=4319 pnpm tid:mock`), and `pnpm tid:mock` waits for
-`/api/health` to answer before it prints `tid (mock) on http://127.0.0.1:4318`.
-If 4318 is taken, it fails with the pid holding it rather than a Vite stack
-trace, and it never touches 4317.
+its own, 4318, and `pnpm tid:mock` runs beside the unit. Real-data dev is pinned
+to 4317 and ignores `PORT` — two writers on one `data/db.json` is corruption, not
+convenience — while the fixture takes `PORT` for a one-off
+(`PORT=4319 pnpm tid:mock`). `pnpm tid:mock` waits for `/api/health` to answer
+before it prints `tid (mock) on http://127.0.0.1:4318`. If 4318 is taken, it
+fails with the pid holding it rather than a Vite stack trace, and it never
+touches 4317.
 
 Production:
 
