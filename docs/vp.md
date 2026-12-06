@@ -130,7 +130,7 @@ pins 4318. Every other app lets Vite bump the port — if you see
 | oxlint + type-aware `tsc`                  | ✅         | ✅              |
 | `vue-tsc` per app (`.vue` typing)          | ❌         | ✅              |
 | `check:stories` (every export has a story) | ❌         | ✅              |
-| `pnpm test` / `vp test run` (80 tests)     | ❌         | ✅              |
+| `pnpm test` / `vp test run` (the suite)    | ❌         | ✅              |
 
 `vp check` is the fast loop: it cannot read SFCs, so it will not catch a Vue typing
 error. `pnpm check` is the gate that has to pass before you call work done — it builds
@@ -255,7 +255,7 @@ vp dev apps/example-app       # starter           :5173
 vp build apps/tid             # that app → dist/
 vp run -r build               # every package
 vp check                      # fast gate
-pnpm check                    # full gate (adds vue-tsc + check:stories)
+pnpm check                    # full gate (build, vue-tsc, stories, tests)
 vp fmt --check                # formatting only, no writes
 vp test                       # vitest, workspace-wide
 vp exec vp pack               # library build with .d.ts, repo-pinned vp

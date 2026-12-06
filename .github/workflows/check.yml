@@ -2,15 +2,24 @@ name: check
 
 # The same command the pre-commit hook runs — not a second variant of it.
 on:
+  # `main` on push, plus every pull request: a branch push that has a PR open is
+  # already covered by the pull_request run, so it does not run twice.
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+# A superseded run on the same ref is wasted runner time; cancel it.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The repo gate, on every commit: format, lint, typecheck, stories, tests.
-# WIP escape hatch: `git commit --no-verify`.
+# The repo gate, on every commit: the example-lib build, format, lint, typecheck,
+# stories, tests. WIP escape hatch: `git commit --no-verify`.
 set -e
 pnpm check

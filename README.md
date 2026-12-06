@@ -53,7 +53,7 @@ Full guide, including ports, the `pack` limitation and troubleshooting:
 - `pnpm tid` starts `apps/tid` (time registration) on http://127.0.0.1:4317 — real data, on the port the boot unit `tid.service` owns, so with the unit running it names the unit and exits.
 - `pnpm tid:mock`, `pnpm tid:mock:seed`, `pnpm tid:mock:reset` run the same app against deterministic fixtures in `apps/tid/data-mock/`; the fixture serves on http://127.0.0.1:4318 and runs beside the unit.
 - `pnpm build` builds packages in workspace dependency order.
-- `pnpm test` runs Vitest through Vite+ (`vp test`); test APIs are imported from `vite-plus/test`.
+- `pnpm test` builds `example-lib` (its exports point at `dist/`) and then runs Vitest through Vite+ (`vp test run`); test APIs are imported from `vite-plus/test`.
 - `pnpm lint` runs root Oxlint checks.
 - `pnpm check` runs Vite+ lint, formatting, and type-aware checks, then each app's typecheck, the story gate and `vp test run` — preceded by the `@monoprojects/example-lib` build those types and tests resolve through `dist/`.
 
